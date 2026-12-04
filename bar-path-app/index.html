@@ -23,28 +23,29 @@
    COLOUR and TYPE: near-black navy ground so the film carries the colour, magenta for the bar; Red Hat Display + Red Hat Text.
    LAYOUT: the video fills the screen height, timeline under it, a slim step panel on the right; stacks on portrait iPad. */
 :root{color-scheme:dark;
- --bg:#060b1a;--panel:#0e1631;--ink:#e9edf8;--muted:#93a0c3;--line:#223056;--band:#060b1a;--acc:#ff2d78;
- --soft:#141f42;--ok:#1fc08a;--warn:#ffb020}
+ /* palette: #0F172A base, #334155 slate surfaces, #22C55E done, #EF4444 alerts, #F8FAFC numbers */
+ --bg:#0F172A;--panel:#334155;--ink:#F8FAFC;--muted:#CBD5E1;--line:#475569;--band:#0F172A;--acc:#ff2d78;
+ --soft:#1E293B;--field:#1E293B;--ok:#22C55E;--warn:#EF4444;--alert:#EF4444}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Red Hat Text",system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
 h1,h2,h3{font-family:"Red Hat Display",system-ui,sans-serif;margin:0;line-height:1.1}
 button,select,input{font:inherit;color:inherit}
-button{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--panel);padding:0 14px;cursor:pointer;font-weight:600;touch-action:manipulation}
+button{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--field);padding:0 14px;cursor:pointer;font-weight:600;touch-action:manipulation}
 button:disabled{opacity:.4;cursor:default}
 button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
 button.ghost{background:transparent}
 button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
-select,input[type=text],input[type=number]{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--panel);padding:0 10px;font-size:16px;width:100%}
+select,input[type=text],input[type=number]{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--field);padding:0 10px;font-size:16px;width:100%}
 label{font-size:13px;color:var(--muted);font-weight:500;display:block;margin-bottom:4px}
-.top{background:rgba(6,11,26,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);color:#fff;display:flex;align-items:center;gap:16px;padding:8px max(2vw,14px);flex-wrap:wrap;position:sticky;top:0;z-index:20}
+.top{background:rgba(15,23,42,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);color:#fff;display:flex;align-items:center;gap:16px;padding:8px max(2vw,14px);flex-wrap:wrap;position:sticky;top:0;z-index:20}
 .top h1{font-size:22px;white-space:nowrap}.top h1 b{color:var(--acc)}
 .tabs{display:flex;gap:6px;flex-wrap:wrap}
-.tabs button{background:transparent;color:#c9d3ee;border-color:transparent}
+.tabs button{background:transparent;color:#CBD5E1;border-color:transparent}
 .tabs button[aria-selected=true]{background:var(--soft);color:#fff;border-color:var(--line)}
-.pill{margin-left:auto;font-size:13px;color:#c9d3ee;display:flex;align-items:center;gap:6px}
-.pill i{width:8px;height:8px;border-radius:50%;background:#8893b5;display:inline-block}
-.pill.cloud i{background:#3ddc97}.pill.local i{background:#ffb020}
+.pill{margin-left:auto;font-size:13px;color:#CBD5E1;display:flex;align-items:center;gap:6px}
+.pill i{width:8px;height:8px;border-radius:50%;background:#94A3B8;display:inline-block}
+.pill.cloud i,.pill.local i{background:#22C55E}.pill.bad i{background:#EF4444}
 .view{display:none;padding:12px max(1.5vw,12px) 40px}.view.on{display:block}
 .an{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:12px;align-items:start}
 .an>aside{position:sticky;top:72px;max-height:calc(100dvh - 84px);overflow:auto;overscroll-behavior:contain}
@@ -54,22 +55,34 @@ label{font-size:13px;color:var(--muted);font-weight:500;display:block;margin-bot
 @media(max-width:1000px){.stagewrap{height:min(62dvh,900px)}}
 .stagewrap video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:0.01}
 .stagewrap canvas{position:absolute;inset:0;width:100%;height:100%}
-.empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;color:#dfe6fa;text-align:center;padding:20px}
+.empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;color:#F8FAFC;text-align:center;padding:20px}
 .empty h2{font-size:clamp(26px,4vw,40px);text-wrap:balance}
-.empty p{color:#9aa6c6;max-width:46ch;margin:0}
+.empty p{color:#CBD5E1;max-width:46ch;margin:0}
 .empty .row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
-.filebtn{position:relative;overflow:hidden;display:inline-flex;align-items:center;justify-content:center;min-height:52px;padding:0 22px;border-radius:12px;font-weight:600;background:#e9edf8;color:#060b1a;cursor:pointer;font-size:17px}
+.filebtn{position:relative;overflow:hidden;display:inline-flex;align-items:center;justify-content:center;min-height:52px;padding:0 22px;border-radius:12px;font-weight:600;background:#F8FAFC;color:#0F172A;cursor:pointer;font-size:17px}
 .filebtn.pri{background:var(--acc);color:#fff}
 .filebtn input{position:absolute;inset:0;opacity:0;cursor:pointer;font-size:100px}
 .hud{position:absolute;left:10px;top:10px;display:flex;gap:6px;flex-wrap:wrap;pointer-events:none;max-width:calc(100% - 20px)}
-.hud span{background:rgba(3,8,26,.78);color:#fff;border-radius:8px;padding:4px 9px;font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.hud span{background:rgba(15,23,42,.8);color:#fff;border-radius:8px;padding:4px 9px;font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .hud span b{font-weight:600}
-.chip{display:inline-block;margin:6px 0 0;font-size:13px;font-weight:600;color:var(--acc);background:#3a0f24;border-radius:999px;padding:3px 10px}
+.chip{display:inline-block;margin:6px 0 0;font-size:13px;font-weight:600;color:var(--acc);background:#3b1420;border-radius:999px;padding:3px 10px}
+.fsbtn{position:absolute;right:10px;bottom:10px;width:48px;height:48px;min-height:48px;padding:0;display:flex;align-items:center;justify-content:center;background:rgba(15,23,42,.75);border-color:rgba(255,255,255,.18);color:#fff;z-index:3}
+.fsbar{display:none}
+.stagewrap.fs{position:fixed;inset:0;z-index:100;height:auto;min-height:0;border-radius:0;border:0;padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left)}
+.stagewrap.fs canvas,.stagewrap.fs video{top:env(safe-area-inset-top);height:calc(100% - 76px - env(safe-area-inset-bottom) - env(safe-area-inset-top))}
+.stagewrap.fs .fsbtn{display:none}
+.stagewrap.fs .fsbar{display:flex;position:absolute;left:0;right:0;bottom:0;gap:8px;align-items:center;padding:12px max(12px,env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));background:#0F172A;border-top:1px solid var(--line)}
+.fsbar input[type=range]{flex:1;min-width:80px;height:44px;accent-color:var(--acc)}
+.fstime{font-variant-numeric:tabular-nums;color:var(--muted);font-size:14px;white-space:nowrap;min-width:58px;text-align:right}
+@media(max-width:600px){.fsbar .seg{display:none}.fstime{display:none}}
+.stagewrap.fs .hud{top:calc(10px + env(safe-area-inset-top));left:calc(10px + env(safe-area-inset-left))}
+.stagewrap.fs .tip{bottom:calc(88px + env(safe-area-inset-bottom))}
+body.fsopen{overflow:hidden}
 .stagebtn{position:absolute;top:10px;right:10px;min-height:48px;padding:0 20px;font-size:17px;box-shadow:0 4px 18px rgba(0,0,0,.5)}
 .tip{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);background:var(--acc);color:#fff;border-radius:10px;padding:8px 14px;font-weight:600;font-size:15px;pointer-events:none;white-space:nowrap;max-width:94%;overflow:hidden;text-overflow:ellipsis}
-.busy{position:absolute;inset:0;background:rgba(3,8,26,.72);display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:#fff;text-align:center;padding:20px}
+.busy{position:absolute;inset:0;background:rgba(15,23,42,.8);display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:#fff;text-align:center;padding:20px}
 .busy.on{display:flex}
-.bar{width:min(360px,80%);height:8px;border-radius:4px;background:#22305a;overflow:hidden}.bar i{display:block;height:100%;width:0;background:var(--acc)}
+.bar{width:min(360px,80%);height:8px;border-radius:4px;background:#475569;overflow:hidden}.bar i{display:block;height:100%;width:0;background:var(--acc)}
 .tlrow{position:relative;height:30px;border-radius:8px;background:var(--soft);margin-top:8px;touch-action:none;cursor:pointer}
 .tlrow.detail{height:46px}
 .tlrow .sel{position:absolute;top:0;bottom:0;background:rgba(224,17,95,.25);border-left:2px solid var(--acc);border-right:2px solid var(--acc)}
@@ -83,9 +96,9 @@ label{font-size:13px;color:var(--muted);font-weight:500;display:block;margin-bot
 .tlrow .ph-head::before{content:"";position:absolute;top:-4px;left:-5px;border:6px solid transparent;border-top-color:var(--ink)}
 .tllab{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-top:3px;font-variant-numeric:tabular-nums}
 .transport{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px}
-.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--panel)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--field)}
 .seg button{border:0;border-radius:0;min-width:48px;background:transparent}
-.seg button[aria-pressed=true]{background:#e9edf8;color:#060b1a}
+.seg button[aria-pressed=true]{background:#F8FAFC;color:#0F172A}
 .tlabel{font-variant-numeric:tabular-nums;font-size:14px;color:var(--muted);margin-left:auto;white-space:nowrap}
 .charts{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;margin-top:14px}
 @media(max-width:700px){.charts{grid-template-columns:minmax(0,1fr)}}
@@ -95,18 +108,18 @@ label{font-size:13px;color:var(--muted);font-weight:500;display:block;margin-bot
 .step{border-top:1px solid var(--line);padding-top:14px;margin-top:14px}
 .step:first-child{border-top:0;padding-top:0;margin-top:0}
 .step h3{font-size:17px;display:flex;align-items:center;gap:8px;margin-bottom:10px}
-.step h3 .n{width:24px;height:24px;border-radius:50%;background:#2a3a6b;color:#fff;font-size:13px;display:inline-flex;align-items:center;justify-content:center}
+.step h3 .n{width:24px;height:24px;border-radius:50%;background:#475569;color:#fff;font-size:13px;display:inline-flex;align-items:center;justify-content:center}
 .step.done h3 .n{background:var(--ok);color:#fff}
 .grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
 .fld{margin-bottom:10px}
 .toggle{display:flex;align-items:center;gap:10px;min-height:44px;font-size:15px;color:var(--ink);margin:0}
 .toggle input{width:22px;height:22px;accent-color:var(--acc)}
 .note{font-size:13px;color:var(--muted);margin:6px 0 0}
-.warn{font-size:14px;color:var(--warn);margin:8px 0 0}
+.warn{font-size:14px;color:var(--alert);margin:8px 0 0;font-weight:500}
 .mets{list-style:none;margin:0;padding:0}
 .mets li{display:flex;justify-content:space-between;gap:10px;padding:8px 4px;border-bottom:1px solid var(--line);cursor:pointer;border-radius:6px}
 .mets li:hover{background:var(--soft)}
-.mets li span:last-child{font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
+.mets li span:last-child{font-variant-numeric:tabular-nums;font-weight:700;white-space:nowrap;color:#F8FAFC}
 .mets li small{color:var(--muted);font-weight:400}
 .acts{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:12px}
 .legend{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:13px;color:var(--muted);margin-top:8px}
@@ -129,12 +142,14 @@ td .rowacts button{min-height:40px;padding:0 10px;font-size:14px}
 .duo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:14px}
 .duo .stagewrap{height:min(52vh,520px)}
 .tagA{color:var(--acc);font-weight:700}.tagB{color:#0aa5c2;font-weight:700}
-.modal{position:fixed;inset:0;background:rgba(3,8,26,.55);display:none;align-items:center;justify-content:center;z-index:50;padding:16px}
+.modal{position:fixed;inset:0;background:rgba(15,23,42,.6);display:none;align-items:center;justify-content:center;z-index:50;padding:16px}
 .modal.on{display:flex}
 .modal .card{width:min(460px,100%)}
 .modal h2{font-size:22px;margin-bottom:12px}
 .modal .acts{margin-top:16px}
-.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#1c2a55;border:1px solid #33457d;box-shadow:0 6px 24px rgba(0,0,0,.5);color:#fff;padding:10px 16px;border-radius:10px;z-index:60;display:none;max-width:90vw}
+.toast.ok{background:#14532d;border-color:var(--ok)}.toast.bad{background:#7f1d1d;border-color:var(--alert)}
+button.danger{color:#fff;background:#7f1d1d;border-color:var(--alert)}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#334155;border:1px solid #475569;box-shadow:0 6px 24px rgba(0,0,0,.5);color:#fff;padding:10px 16px;border-radius:10px;z-index:60;display:none;max-width:90vw}
 .toast.on{display:block}
 .scroll{overflow-x:auto}
 @media(max-width:600px){table{font-size:13px}}
@@ -170,6 +185,16 @@ td .rowacts button{min-height:40px;padding:0 10px;font-size:14px}
     </div>
     <div class="tip" id="tip" hidden></div>
     <button class="pri stagebtn" id="stageDone" hidden>Done</button>
+    <button class="fsbtn" id="bFull" aria-label="Full screen" title="Full screen" hidden><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+    <div class="fsbar" id="fsbar">
+     <button id="fsPrev" aria-label="Previous frame">◀︎ 1</button>
+     <button id="fsPlay" class="pri" style="min-width:84px">Play</button>
+     <button id="fsNext" aria-label="Next frame">1 ▶︎</button>
+     <div class="seg" id="fsSpeed"><button data-s="0.25">¼×</button><button data-s="0.5">½×</button><button data-s="1" aria-pressed="true">1×</button></div>
+     <input type="range" id="fsScrub" min="0" max="1" step="0.001" value="0" aria-label="Scrub">
+     <span class="fstime" id="fsTime">0.00 s</span>
+     <button id="fsExit" aria-label="Exit full screen" title="Exit full screen"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg></button>
+    </div>
     <div class="busy" id="busy"><b id="busyT">Analyzing…</b><div class="bar"><i id="busyBar"></i></div><small id="busyS"></small><button class="ghost" id="cancel" style="color:#fff;border-color:#55618a">Cancel</button></div>
    </div>
    <div class="tlrow" id="tlAll" aria-label="Whole video"></div>
@@ -259,7 +284,7 @@ td .rowacts button{min-height:40px;padding:0 10px;font-size:14px}
   </div>
   <div class="card">
    <div class="chead"><h2 style="font-size:24px" id="aTitle">Lift history</h2>
-    <div style="display:flex;gap:8px"><button id="bRenAth" hidden>Rename</button><button id="bDelAth" hidden>Delete athlete</button></div></div>
+    <div style="display:flex;gap:8px"><button id="bRenAth" hidden>Rename</button><button id="bDelAth" class="danger" hidden>Delete athlete</button></div></div>
    <div class="scroll"><table><thead><tr><th>Date</th><th>Lift</th><th class="num">kg</th><th class="num">Peak speed</th><th class="num">Height / ROM</th><th></th></tr></thead><tbody id="ltable"></tbody></table></div>
    <p class="note" id="lEmpty">Pick an athlete to see their saved lifts.</p>
   </div>
@@ -309,11 +334,11 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 /* ---------- small UI helpers ---------- */
 let toastT;
-function toast(msg, ms = 3200) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), ms); }
+function toast(msg, ms = 3200, kind) { const t = $('#toast'); t.textContent = msg; t.className = 'toast on' + (kind ? ' ' + kind : ''); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), ms); }
 function modal(title, bodyHTML, yes = 'OK', no = 'Cancel') {
   return new Promise(res => {
     $('#mTitle').textContent = title; $('#mBody').innerHTML = bodyHTML;
-    $('#mYes').textContent = yes; $('#mNo').textContent = no; $('#mNo').hidden = !no;
+    $('#mYes').textContent = yes; $('#mNo').textContent = no; $('#mNo').hidden = !no; $('#mYes').classList.toggle('danger', /^Delete/.test(yes)); $('#mYes').classList.toggle('pri', !/^Delete/.test(yes));
     const m = $('#modal'); m.classList.add('on');
     const first = m.querySelector('input,select'); if (first) setTimeout(() => first.focus(), 50);
     const done = ok => { m.classList.remove('on'); $('#mYes').onclick = $('#mNo').onclick = null; res(ok); };
@@ -347,15 +372,15 @@ const Store = {
     this.mode = 'cloud'; setPill('cloud', 'Saved to your Claude account');
     const base = db.doc('data/users/' + uid + '/barpath');
     this.A = base.collection('athletes'); this.L = base.collection('lifts'); this.D = base.collection('liftdata'); this.assets = assets;
-    const timer = setTimeout(() => setPill('local', 'Storage not reachable yet'), 10000);
-    this.A.onSnapshot(s => { clearTimeout(timer); setPill('cloud', 'Saved to your Claude account'); this.athletes = s.docs.map(d => ({id: d.id, ...d.data()})); this.changed(); }, e => setPill('local', 'Storage error: ' + e.code));
+    const timer = setTimeout(() => setPill('bad', 'Storage not reachable yet'), 10000);
+    this.A.onSnapshot(s => { clearTimeout(timer); setPill('cloud', 'Saved to your Claude account'); this.athletes = s.docs.map(d => ({id: d.id, ...d.data()})); this.changed(); }, e => setPill('bad', 'Storage error: ' + e.code));
     this.L.onSnapshot(s => { this.lifts = s.docs.map(d => ({id: d.id, ...d.data()})); this.changed(); }, () => {});
   },
   async local() {
     this.mode = 'local'; setPill('local', 'Saved on this device only');
     try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
     this.idb = await new Promise((res, rej) => { try { const r = indexedDB.open('barpath', 1); r.onupgradeneeded = () => ['athletes','lifts','liftdata','videos'].forEach(n => r.result.createObjectStore(n)); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); } catch (e) { rej(e); } }).catch(() => null);
-    if (!this.idb) { this.mode = 'none'; setPill('', 'Saving unavailable here'); return; }
+    if (!this.idb) { this.mode = 'none'; setPill('bad', 'Saving unavailable here'); return; }
     if (RAW) setPill('local', 'Saved on this iPad');
     this.athletes = await this.all('athletes'); this.lifts = await this.all('lifts'); this.changed();
   },
@@ -533,6 +558,7 @@ function sizeCanvas(cv) { const r = cv.getBoundingClientRect(), d = dpr(); const
 function render() {
   const d = sizeCanvas(C), ctx = C.getContext('2d');
   ctx.fillStyle = '#000'; ctx.fillRect(0, 0, C.width, C.height);
+  $('#bFull').hidden = !st.url;
   if (!st.url || !st.vw) return;
   const R = fitRect(st.vw, st.vh, C.width, C.height), t = V.currentTime;
   drawScene(ctx, V, st.an, R, t, {scale: d, path: st.layers.path, body: st.layers.body, full: st.layers.full});
@@ -582,6 +608,10 @@ function renderPlayhead(t) {
   const [x0, x1] = detRange();
   if (d) { d.style.display = t < x0 - 1e-3 || t > x1 + 1e-3 ? 'none' : ''; d.style.left = ((t - x0) / Math.max(1e-6, x1 - x0) * 100) + '%'; }
   $('#tLab').textContent = fmt(Math.max(0, t - st.trim[0])) + ' s' + (st.an && st.an.clip > 1 ? ' (video)' : '');
+  $('#fsTime').textContent = fmt(Math.max(0, t - x0)) + ' s';
+  $('#fsScrub').value = Math.max(0, Math.min(1, (t - x0) / Math.max(1e-6, x1 - x0)));
+  $('#fsPlay').textContent = $('#bPlay').textContent;
+  $('#bFull').hidden = !st.url;
   $('#detTime').textContent = fmt(x0) + ' – ' + fmt(x1) + ' s';
   drawCharts(t);
 }
@@ -721,6 +751,25 @@ $('#bTap').onclick = async () => {
   if (st.mode === 'size') { st.mode = 'idle'; tipShow(''); updateSteps(); render(); return; }
   pause(); await seek(V, st.trim[0]); st.mode = 'tap'; tipShow('Tap the centre of the plate'); updateSteps(); render(); showStage();
 };
+/* ---------- full screen ---------- */
+function setFull(on) {
+  W.classList.toggle('fs', on); document.body.classList.toggle('fsopen', on);
+  try {
+    if (on && document.fullscreenEnabled && !document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {});
+    if (!on && document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  } catch (e) {}
+  setSeg($('#fsSpeed'), 's', st.speed);
+  requestAnimationFrame(render);
+}
+$('#bFull').onclick = () => setFull(true);
+$('#fsExit').onclick = () => setFull(false);
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && W.classList.contains('fs')) setFull(false); });
+$('#fsPrev').onclick = () => $('#bPrev').click();
+$('#fsNext').onclick = () => $('#bNext').click();
+$('#fsPlay').onclick = () => $('#bPlay').click();
+$('#fsSpeed').onclick = e => { const b = e.target.closest('button'); if (!b) return; $('#speed').querySelector(`[data-s="${b.dataset.s}"]`).click(); setSeg($('#fsSpeed'), 's', b.dataset.s); };
+$('#fsScrub').oninput = e => { const [a, b] = detRange(); pause(); seek(V, a + (+e.target.value) * (b - a)).then(render); };
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && W.classList.contains('fs')) setFull(false); });
 $('#stageDone').onclick = () => { if (st.mode === 'fix') $('#bFix').click(); else if (st.mode === 'size') $('#bTap').click(); else if (!$('#bRun').disabled) runAnalysis(); };
 $('#rngR').oninput = e => { if (st.plate) { st.plate.r = +e.target.value; render(); } };
 // find the plate edge around the tap and fit a circle to it
@@ -909,7 +958,7 @@ async function runAnalysis() {
     if (cfg.pose) startPoseJob(st.an); else toast(`Bar path ready in ${secs.toFixed(1)} s.`);
   } catch (e) {
     setBusy(false); render();
-    if (e.message !== 'cancelled') toast('Analysis stopped: ' + e.message);
+    if (e.message !== 'cancelled') toast('Analysis stopped: ' + e.message, 4000, 'bad');
   }
 }
 
@@ -970,10 +1019,10 @@ async function startPoseJob(an) {
     }
     if (job.stop || st.an !== an) return;
     const keepB = an.bEdited ? an.b : null;
-    const next = buildAnalysis({...an, pose: poses.map(p => p || null), b: keepB}); next.bEdited = an.bEdited;
+    const next = buildAnalysis({...an, pose: poses.map(p => p || null), poseRaw: poses.map(p => p || null), b: keepB}); next.bEdited = an.bEdited;
     st.an = next; poseJob = null; setPoseChip(null);
     afterAnalysis(); render();
-    toast(`Body tracking done (${((performance.now() - t0) / 1000).toFixed(1)} s).`);
+    toast(`Body tracking done (${((performance.now() - t0) / 1000).toFixed(1)} s).`, 3200, 'ok');
     window.__bpPoseSecs = (performance.now() - t0) / 1000;
   } catch (e) {
     if (poseJob === job) { poseJob = null; setPoseChip(null); toast('Body tracking could not run — bar results are unaffected.'); updateSteps(); }
@@ -987,6 +1036,12 @@ function buildAnalysis(d) {
   an.S = BP.series(toPx, an.rN * an.vw, an.facing, an.clip);
   an.ang = null; an.side = an.facing === 1 ? 'r' : 'l';
   let kneeH = null;
+  // the stored body data stays raw; the drawn stick figure and angles use the refined version
+  an.poseRaw = d.poseRaw || d.pose || null;
+  if (an.poseRaw && an.poseRaw.some(p => p)) {
+    try { an.pose = BP.refinePose(an.poseRaw, an.frames, an.frames.map(f => f.t / an.clip), an.vw, an.vh, an.rN * an.vw, an.facing); }
+    catch (e) { an.pose = an.poseRaw; }
+  } else an.pose = an.poseRaw;
   if (an.pose && an.pose.some(p => p)) {
     const vis = side => an.pose.reduce((s, p) => s + (p ? ['s', 'h', 'k', 'a'].reduce((q, k) => q + p[J[side + k] * 3 + 2], 0) : 0), 0);
     an.side = vis('l') > vis('r') ? 'l' : 'r';
@@ -1092,8 +1147,8 @@ function drawExportFrame(ctx, w, h, t, an) {
   const i = idxAt(an, t), L = hudLines(an, i), fs = Math.round(Math.max(16, w / 42));
   ctx.font = `600 ${fs}px "Red Hat Text", system-ui, sans-serif`; ctx.textBaseline = 'top';
   let y = fs * 0.6; const tl = titleLine();
-  const box = (txt, col) => { const tw = ctx.measureText(txt).width; ctx.fillStyle = col || 'rgba(3,8,26,.78)'; ctx.fillRect(fs * 0.6, y, tw + fs * 0.8, fs * 1.5); ctx.fillStyle = '#fff'; ctx.fillText(txt, fs, y + fs * 0.25); y += fs * 1.7; };
-  if (tl) box(tl, '#0b1f4b');
+  const box = (txt, col) => { const tw = ctx.measureText(txt).width; ctx.fillStyle = col || 'rgba(15,23,42,.8)'; ctx.fillRect(fs * 0.6, y, tw + fs * 0.8, fs * 1.5); ctx.fillStyle = '#fff'; ctx.fillText(txt, fs, y + fs * 0.25); y += fs * 1.7; };
+  if (tl) box(tl, '#334155');
   const n = phaseNames(an), p = phaseIdx(an, i);
   L.forEach((l, k) => box(l, k === 0 && p >= 0 ? PHC[n[p]] : null));
 }
@@ -1117,18 +1172,18 @@ $('#bSnap').onclick = async () => {
   if (poseJob) { toast('Body tracking is still running — one moment.'); return; }
   pause(); const an = st.an, [w, h] = outSize(1400), side = Math.round(Math.max(420, w * 0.34));
   const cv = document.createElement('canvas'); cv.width = w + side; cv.height = Math.max(h, 900); const ctx = cv.getContext('2d');
-  ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, cv.width, cv.height); ctx.fillStyle = '#03081a'; ctx.fillRect(0, 0, w, cv.height);
+  ctx.fillStyle = '#334155'; ctx.fillRect(0, 0, cv.width, cv.height); ctx.fillStyle = '#0F172A'; ctx.fillRect(0, 0, w, cv.height);
   const oy = Math.round((cv.height - h) / 2), t = V.currentTime;
   ctx.save(); ctx.translate(0, oy);
   drawScene(ctx, V, an, {x: 0, y: 0, w, h}, t, {scale: Math.max(1.4, w / 700), path: true, body: st.layers.body, full: true});
   ctx.restore();
   const x0 = w + 36, f = n => `${n}px "Red Hat Text", system-ui, sans-serif`;
-  let y = 60; ctx.fillStyle = '#0b1f4b'; ctx.font = `700 34px "Red Hat Display", system-ui, sans-serif`; ctx.fillText(titleLine() || LIFTN[an.lift], x0, y);
-  y += 30; ctx.font = f(18); ctx.fillStyle = '#5a6788'; ctx.fillText(todayStr() + (an.clip > 1 ? ` · slow-mo ×${an.clip}` : ''), x0, y); y += 40;
+  let y = 60; ctx.fillStyle = '#F8FAFC'; ctx.font = `700 34px "Red Hat Display", system-ui, sans-serif`; ctx.fillText(titleLine() || LIFTN[an.lift], x0, y);
+  y += 30; ctx.font = f(18); ctx.fillStyle = '#CBD5E1'; ctx.fillText(todayStr() + (an.clip > 1 ? ` · slow-mo ×${an.clip}` : ''), x0, y); y += 40;
   ctx.font = f(20);
-  an.met.forEach(m => { ctx.fillStyle = '#0b1f4b'; ctx.fillText(m[0], x0, y); const v = `${m[1]} ${m[2]}`; ctx.font = `600 20px "Red Hat Text", system-ui, sans-serif`; ctx.fillText(v, w + side - 36 - ctx.measureText(v).width, y); ctx.font = f(20); ctx.fillStyle = '#d9dfec'; ctx.fillRect(x0, y + 12, side - 72, 1); y += 40; });
+  an.met.forEach(m => { ctx.fillStyle = '#F8FAFC'; ctx.fillText(m[0], x0, y); const v = `${m[1]} ${m[2]}`; ctx.font = `600 20px "Red Hat Text", system-ui, sans-serif`; ctx.fillText(v, w + side - 36 - ctx.measureText(v).width, y); ctx.font = f(20); ctx.fillStyle = '#475569'; ctx.fillRect(x0, y + 12, side - 72, 1); y += 40; });
   y += 10; const n = phaseNames(an); ctx.font = f(17);
-  n.forEach(k => { ctx.fillStyle = PHC[k]; ctx.fillRect(x0, y - 13, 14, 14); ctx.fillStyle = '#0b1f4b'; ctx.fillText(k, x0 + 22, y); y += 28; });
+  n.forEach(k => { ctx.fillStyle = PHC[k]; ctx.fillRect(x0, y - 13, 14, 14); ctx.fillStyle = '#F8FAFC'; ctx.fillText(k, x0 + 22, y); y += 28; });
   const blob = await new Promise(r => cv.toBlob(r, 'image/png'));
   await saveFile(`barpath-${(titleLine() || 'lift').replace(/[^\w]+/g, '-').toLowerCase()}-${todayStr()}.png`, blob);
   render();
@@ -1161,13 +1216,13 @@ $('#bSave').onclick = async () => {
     }
     progress(0.95, 'Writing…');
     const frames = {t: an.frames.map(f => +(f.t - offset).toFixed(4)), x: an.frames.map(f => +f.x.toFixed(5)), y: an.frames.map(f => +f.y.toFixed(5)), s: an.frames.map(f => f.s), cx: an.frames.map(f => f.cx || 0), cy: an.frames.map(f => f.cy || 0)};
-    const data = {v: 1, camfix: an.camfix !== false, lift: an.lift, facing: an.facing, clip: an.clip, fps: an.fps, rN: an.rN, vw: an.vw, vh: an.vh, b: an.b, frames, pose: an.pose ? an.pose.map(p => p || 0) : null};
+    const data = {v: 1, camfix: an.camfix !== false, lift: an.lift, facing: an.facing, clip: an.clip, fps: an.fps, rN: an.rN, vw: an.vw, vh: an.vh, b: an.b, frames, pose: an.poseRaw ? an.poseRaw.map(p => p || 0) : null};
     const key = an.met.slice(0, 3).map(m => ({n: m[0], v: m[1], u: m[2]}));
     const sum = {athleteId, lift: an.lift, kg, date, note, key, clip: an.clip};
     if (JSON.stringify(data).length > 240000) { data.pose = null; toast('Long clip: body data not stored, bar path kept.'); }
     st.savedId = await Store.saveLift(sum, data, video);
-    setBusy(false); render(); toast('Lift saved to ' + athleteName(athleteId) + '.');
-  } catch (e) { setBusy(false); render(); if (e.message !== 'cancelled') toast('Could not save: ' + (e.code || e.message)); }
+    setBusy(false); render(); toast('Lift saved to ' + athleteName(athleteId) + '.', 3200, 'ok');
+  } catch (e) { setBusy(false); render(); if (e.message !== 'cancelled') toast('Could not save: ' + (e.code || e.message), 4000, 'bad'); }
 };
 async function askNewAthlete() {
   const ok = await modal('New athlete', '<div class="fld"><label for="mName">Name</label><input id="mName" type="text" autocomplete="off"></div>', 'Add', 'Cancel');
@@ -1219,7 +1274,7 @@ function renderAthletes() {
   $('#bRenAth').hidden = $('#bDelAth').hidden = !curAth;
   $('#lEmpty').hidden = lifts.length > 0; $('#lEmpty').textContent = curAth ? 'No saved lifts yet. Analyze a lift and press Save.' : 'Pick an athlete to see their saved lifts.';
   $('#ltable').innerHTML = lifts.map(l => `<tr><td>${esc(l.date)}${l.note ? `<br><small style="color:var(--muted)">${esc(l.note)}</small>` : ''}</td><td>${esc(LIFTN[l.lift] || l.lift)}${l.videoId ? '' : ' <small style="color:var(--muted)">(no video)</small>'}</td><td class="num">${esc(l.kg ?? '–')}</td><td class="num">${esc(keyStr(l, ['Peak bar speed', 'Peak concentric speed']))}</td><td class="num">${esc(keyStr(l, ['Max pull height', 'Mean concentric speed']))}</td>
-    <td><div class="rowacts"><button data-open="${esc(l.id)}">Open</button><button data-ca="${esc(l.id)}">As A</button><button data-cb="${esc(l.id)}">As B</button><button data-del="${esc(l.id)}" aria-label="Delete lift">Delete</button></div></td></tr>`).join('');
+    <td><div class="rowacts"><button data-open="${esc(l.id)}">Open</button><button data-ca="${esc(l.id)}">As A</button><button data-cb="${esc(l.id)}">As B</button><button class="danger" data-del="${esc(l.id)}" aria-label="Delete lift">Delete</button></div></td></tr>`).join('');
   renderCmpSelects();
 }
 Store.listeners.push(renderAthletes);
@@ -1228,7 +1283,7 @@ async function makeBackup() {
   const lifts = [];
   for (const l of Store.lifts) { const d = await Store.loadLift(l.id); lifts.push({...l, data: d}); }
   const json = JSON.stringify({app: 'barpath', v: 1, saved: todayStr(), athletes: Store.athletes, lifts});
-  try { await Store.dl.save({filename: `barpath-backup-${todayStr()}.json`, data: new Blob([json], {type: 'application/json'})}); toast('Backup saved.'); }
+  try { await Store.dl.save({filename: `barpath-backup-${todayStr()}.json`, data: new Blob([json], {type: 'application/json'})}); toast('Backup saved.', 3200, 'ok'); }
   catch (e) { if (!e || e.code !== 'declined') toast('Could not save the backup.'); }
 }
 async function restoreBackup(file) {
@@ -1238,7 +1293,7 @@ async function restoreBackup(file) {
     for (const a of b.athletes) { const {id, ...d} = a; await Store.tx('athletes', 'readwrite', st2 => st2.put(d, id)); }
     for (const l of b.lifts) { const {id, data, ...sum} = l; if (data) await Store.tx('liftdata', 'readwrite', st2 => st2.put(data, id)); if (!Store.lifts.some(x => x.id === id)) sum.videoId = sum.videoId && (await Store.tx('videos', 'readonly', st2 => st2.get(sum.videoId))) ? sum.videoId : null; await Store.tx('lifts', 'readwrite', st2 => st2.put(sum, id)); }
     Store.athletes = await Store.all('athletes'); Store.lifts = await Store.all('lifts'); Store.changed();
-    toast('Backup restored.');
+    toast('Backup restored.', 3200, 'ok');
   } catch (e) { toast('Could not restore: ' + e.message); }
 }
 $('#bBackup').onclick = makeBackup;
@@ -1338,7 +1393,7 @@ function cmpRender() {
     const cv = $('#st' + k), d = sizeCanvas(cv), ctx = cv.getContext('2d'), c = cmp[k], v = k === 'A' ? vA : vB;
     ctx.fillStyle = '#000'; ctx.fillRect(0, 0, cv.width, cv.height);
     if (!c) continue;
-    if (!c.url || !v.videoWidth) { ctx.fillStyle = '#9aa6c6'; ctx.font = `${14 * d}px "Red Hat Text", sans-serif`; ctx.textAlign = 'center'; ctx.fillText('No video saved for this lift', cv.width / 2, cv.height / 2); ctx.textAlign = 'start'; continue; }
+    if (!c.url || !v.videoWidth) { ctx.fillStyle = '#CBD5E1'; ctx.font = `${14 * d}px "Red Hat Text", sans-serif`; ctx.textAlign = 'center'; ctx.fillText('No video saved for this lift', cv.width / 2, cv.height / 2); ctx.textAlign = 'start'; continue; }
     const R = fitRect(v.videoWidth, v.videoHeight, cv.width, cv.height);
     drawScene(ctx, v, c.an, R, v.currentTime, {scale: d, path: true, body: true, full: false});
   }
@@ -1390,7 +1445,7 @@ $('#facing').onclick = e => { const b = e.target.closest('button'); if (!b) retu
 /* ---------- start ---------- */
 if (prefs.cfg) { const c = prefs.cfg; $('#selLift').value = c.lift || 'snatch'; setSeg($('#facing'), 'f', c.facing || 1); $('#selClip').value = String(c.clip || 1); $('#chkPose').checked = c.pose !== false; $('#chkCam').checked = c.camfix !== false; }
 renderAthSelect(); updateSteps(); buildTimelines(); render(); renderExportAvail();
-Store.init().catch(() => setPill('', 'Saving unavailable here'));
+Store.init().catch(() => setPill('bad', 'Saving unavailable here'));
 window.__bp = {st, loadFile, runAnalysis, Store, settings};
 }
 </script>

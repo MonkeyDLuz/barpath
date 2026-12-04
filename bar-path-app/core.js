@@ -217,6 +217,93 @@ const BP = (() => {
     return r ? {x: cx, y: cy, r} : null;
   }
 
+
+  /* ---------- stick-figure refinement ----------
+     poses: per frame a flat array [x, y, visibility] × 15 joints (normalised to the video) or null.
+     Steps: fill short gaps, One-Euro smoothing (steady when still, responsive when fast),
+     constant bone lengths with two-bone IK for arms and legs, hands held on the bar. */
+  const PJ = {nose: 0, ls: 1, rs: 2, le: 3, re: 4, lw: 5, rw: 6, lh: 7, rh: 8, lk: 9, rk: 10, la: 11, ra: 12, lf: 13, rf: 14};
+  function oneEuro(xs, ts, minCut, beta) {
+    const out = xs.slice(); let px = null, pdx = 0, pt = null;
+    const alpha = (cut, dt) => { const tau = 1 / (2 * Math.PI * cut); return 1 / (1 + tau / dt); };
+    for (let i = 0; i < xs.length; i++) {
+      if (xs[i] == null) { px = null; continue; }
+      if (px == null) { out[i] = px = xs[i]; pdx = 0; pt = ts[i]; continue; }
+      const dt = Math.max(1e-3, ts[i] - pt), dx = (xs[i] - px) / dt;
+      const edx = pdx + alpha(1, dt) * (dx - pdx);
+      const cut = minCut + beta * Math.abs(edx);
+      out[i] = px = px + alpha(cut, dt) * (xs[i] - px); pdx = edx; pt = ts[i];
+    }
+    return out;
+  }
+  // place the middle joint B of chain A-B-C with fixed lengths l1, l2, on the side `sign`
+  function ik(A, C, l1, l2, sign) {
+    const dx = C[0] - A[0], dy = C[1] - A[1], d = Math.max(1e-6, Math.min(Math.hypot(dx, dy), l1 + l2 - 1e-6));
+    const a = (l1 * l1 - l2 * l2 + d * d) / (2 * d), h = Math.sqrt(Math.max(0, l1 * l1 - a * a));
+    const ux = dx / Math.hypot(dx, dy), uy = dy / Math.hypot(dx, dy);
+    return [A[0] + ux * a - uy * h * sign, A[1] + uy * a + ux * h * sign];
+  }
+  const side = (A, C, B) => Math.sign((C[0] - A[0]) * (B[1] - A[1]) - (C[1] - A[1]) * (B[0] - A[0])) || 1;
+  // bar: [{x, y}] normalised bar centre per frame; plateR in px; vw, vh video size; ts seconds; facing ±1
+  function refinePose(poses, bar, ts, vw, vh, plateR, facing) {
+    const n = poses.length; if (!n) return poses;
+    const NJ = 15, VIS = 0.45;
+    // per joint series in px
+    const X = [], Y = [], Vv = [];
+    for (let j = 0; j < NJ; j++) {
+      X.push(poses.map(p => p && p[j * 3 + 2] >= 0.2 ? p[j * 3] * vw : null));
+      Y.push(poses.map(p => p && p[j * 3 + 2] >= 0.2 ? p[j * 3 + 1] * vh : null));
+      Vv.push(poses.map(p => p ? p[j * 3 + 2] : 0));
+    }
+    const fill = a => { let i = 0; while (i < n) { if (a[i] != null) { i++; continue; } let k = i; while (k < n && a[k] == null) k++; if (i > 0 && k < n && k - i <= 8) for (let q = i; q < k; q++) a[q] = a[i - 1] + (a[k] - a[i - 1]) * (q - i + 1) / (k - i + 1); i = k; } return a; };
+    const scale = Math.max(vw, vh);
+    for (let j = 0; j < NJ; j++) {
+      fill(X[j]); fill(Y[j]);
+      // cut-off in Hz; beta scaled to the frame size so fast moves stay sharp
+      X[j] = oneEuro(X[j], ts, 2.0, 0.9 / scale * 400); Y[j] = oneEuro(Y[j], ts, 2.0, 0.9 / scale * 400);
+    }
+    const P = (j, i) => X[j][i] == null || Y[j][i] == null ? null : [X[j][i], Y[j][i]];
+    // bone lengths: median over frames where both ends are clearly seen
+    const len = (a, b) => { const L = []; for (let i = 0; i < n; i++) if (Vv[a][i] > 0.7 && Vv[b][i] > 0.7 && P(a, i) && P(b, i)) L.push(Math.hypot(X[a][i] - X[b][i], Y[a][i] - Y[b][i])); L.sort((p, q) => p - q); return L.length >= 5 ? L[L.length >> 1] : null; };
+    const out = poses.map(p => p ? p.slice() : null);
+    for (let i = 0; i < n; i++) {
+      if (!out[i]) { if (!(P(PJ.ls, i) || P(PJ.rs, i))) continue; out[i] = new Array(NJ * 3).fill(0); }
+      const o = out[i];
+      for (let j = 0; j < NJ; j++) if (P(j, i)) { o[j * 3] = X[j][i] / vw; o[j * 3 + 1] = Y[j][i] / vh; if (o[j * 3 + 2] < 0.2) o[j * 3 + 2] = 0.3; }
+    }
+    const grip = plateR * 2 * 0.16; // wrist sits ~7 cm from the bar axis
+    for (const sd of ['l', 'r']) {
+      const S = PJ[sd + 's'], E = PJ[sd + 'e'], Wr = PJ[sd + 'w'], H = PJ[sd + 'h'], K = PJ[sd + 'k'], A = PJ[sd + 'a'];
+      const lu = len(S, E), lf = len(E, Wr), lt = len(H, K), ls = len(K, A);
+      let eSign = null, kSign = null;
+      for (let i = 0; i < n; i++) {
+        const o = out[i]; if (!o) continue;
+        const set = (j, pt, v) => { o[j * 3] = pt[0] / vw; o[j * 3 + 1] = pt[1] / vh; o[j * 3 + 2] = Math.max(o[j * 3 + 2], v); };
+        // hands on the bar
+        const b = bar[i] ? [bar[i].x * vw, bar[i].y * vh] : null, s = P(S, i), e = P(E, i);
+        let w = P(Wr, i);
+        if (b && s) {
+          const ref = e || s, d = Math.hypot(ref[0] - b[0], ref[1] - b[1]) || 1;
+          const pinned = [b[0] + (ref[0] - b[0]) / d * Math.min(grip, d * 0.5), b[1] + (ref[1] - b[1]) / d * Math.min(grip, d * 0.5)];
+          if (!w || Vv[Wr][i] < VIS || Math.hypot(w[0] - b[0], w[1] - b[1]) > grip * 2.2) w = pinned;
+          else w = [w[0] * 0.5 + pinned[0] * 0.5, w[1] * 0.5 + pinned[1] * 0.5];
+          set(Wr, w, 0.8);
+          if (lu && lf) {
+            if (e) eSign = side(s, w, e); else if (eSign == null) eSign = -facing;
+            set(E, ik(s, w, lu, lf, eSign), 0.8);
+          }
+        }
+        // legs: constant thigh and shin
+        const h = P(H, i), a = P(A, i), k = P(K, i);
+        if (h && a && lt && ls) {
+          if (k && Vv[K][i] > 0.3) kSign = side(h, a, k); else if (kSign == null) kSign = facing;
+          set(K, ik(h, a, lt, ls, kSign), 0.8);
+        }
+      }
+    }
+    return out.map(o => o && o.map(v => Math.round(v * 10000) / 10000));
+  }
+
   // centred moving average
   function smooth(a, k) {
     const out = new Array(a.length);
@@ -327,6 +414,6 @@ const BP = (() => {
     return d ? Math.acos(Math.max(-1, Math.min(1, (v1[0] * v2[0] + v1[1] * v2[1]) / d))) * 180 / Math.PI : null;
   };
 
-  return { Tracker, CamTracker, fitPlate, series, autoPhases, metrics, angle, smooth, gray, NAMES, kind };
+  return { Tracker, CamTracker, fitPlate, refinePose, series, autoPhases, metrics, angle, smooth, gray, NAMES, kind };
 })();
 if (typeof module !== 'undefined') module.exports = BP;
