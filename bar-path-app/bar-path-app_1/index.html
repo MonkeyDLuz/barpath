@@ -1,0 +1,1460 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="bp-raw" content="1">
+<meta name="theme-color" content="#060b1a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Bar Path">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<style>.top{padding-top:max(8px,env(safe-area-inset-top))!important;padding-left:max(14px,env(safe-area-inset-left))!important;padding-right:max(14px,env(safe-area-inset-right))!important}body{padding-bottom:env(safe-area-inset-bottom)}</style>
+
+<title>Bar Path Analyzer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@700&family=Red+Hat+Text:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a coach's measuring instrument for the gym floor — dark, precise, nothing decorative.
+   IDEA: a sports-science lab readout laid over game film.
+   PICTURE: the lift itself, with the bar path traced on it in phase colours and a stick figure.
+   COLOUR and TYPE: near-black navy ground so the film carries the colour, magenta for the bar; Red Hat Display + Red Hat Text.
+   LAYOUT: the video fills the screen height, timeline under it, a slim step panel on the right; stacks on portrait iPad. */
+:root{color-scheme:dark;
+ /* palette: #0F172A base, #334155 slate surfaces, #22C55E done, #EF4444 alerts, #F8FAFC numbers */
+ --bg:#0F172A;--panel:#334155;--ink:#F8FAFC;--muted:#CBD5E1;--line:#475569;--band:#0F172A;--acc:#ff2d78;
+ --soft:#1E293B;--field:#1E293B;--ok:#22C55E;--warn:#EF4444;--alert:#EF4444}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Red Hat Text",system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+h1,h2,h3{font-family:"Red Hat Display",system-ui,sans-serif;margin:0;line-height:1.1}
+button,select,input{font:inherit;color:inherit}
+button{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--field);padding:0 14px;cursor:pointer;font-weight:600;touch-action:manipulation}
+button:disabled{opacity:.4;cursor:default}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+button.ghost{background:transparent}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+select,input[type=text],input[type=number]{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--field);padding:0 10px;font-size:16px;width:100%}
+label{font-size:13px;color:var(--muted);font-weight:500;display:block;margin-bottom:4px}
+.top{background:rgba(15,23,42,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);color:#fff;display:flex;align-items:center;gap:16px;padding:8px max(2vw,14px);flex-wrap:wrap;position:sticky;top:0;z-index:20}
+.top h1{font-size:22px;white-space:nowrap}.top h1 b{color:var(--acc)}
+.tabs{display:flex;gap:6px;flex-wrap:wrap}
+.tabs button{background:transparent;color:#CBD5E1;border-color:transparent}
+.tabs button[aria-selected=true]{background:var(--soft);color:#fff;border-color:var(--line)}
+.pill{margin-left:auto;font-size:13px;color:#CBD5E1;display:flex;align-items:center;gap:6px}
+.pill i{width:8px;height:8px;border-radius:50%;background:#94A3B8;display:inline-block}
+.pill.cloud i,.pill.local i{background:#22C55E}.pill.bad i{background:#EF4444}
+.view{display:none;padding:12px max(1.5vw,12px) 40px}.view.on{display:block}
+.an{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:12px;align-items:start}
+.an>aside{position:sticky;top:72px;max-height:calc(100dvh - 84px);overflow:auto;overscroll-behavior:contain}
+@media(max-width:1000px){.an{grid-template-columns:minmax(0,1fr)}.an>aside{position:static;max-height:none}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+.stagewrap{position:relative;background:#000;border-radius:14px;overflow:hidden;height:calc(100dvh - 290px);min-height:340px;touch-action:none;border:1px solid var(--line)}
+@media(max-width:1000px){.stagewrap{height:min(62dvh,900px)}}
+.stagewrap video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:0.01}
+.stagewrap canvas{position:absolute;inset:0;width:100%;height:100%}
+.empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;color:#F8FAFC;text-align:center;padding:20px}
+.empty h2{font-size:clamp(26px,4vw,40px);text-wrap:balance}
+.empty p{color:#CBD5E1;max-width:46ch;margin:0}
+.empty .row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.filebtn{position:relative;overflow:hidden;display:inline-flex;align-items:center;justify-content:center;min-height:52px;padding:0 22px;border-radius:12px;font-weight:600;background:#F8FAFC;color:#0F172A;cursor:pointer;font-size:17px}
+.filebtn.pri{background:var(--acc);color:#fff}
+.filebtn input{position:absolute;inset:0;opacity:0;cursor:pointer;font-size:100px}
+.hud{position:absolute;left:10px;top:10px;display:flex;gap:6px;flex-wrap:wrap;pointer-events:none;max-width:calc(100% - 20px)}
+.hud span{background:rgba(15,23,42,.8);color:#fff;border-radius:8px;padding:4px 9px;font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.hud span b{font-weight:600}
+.chip{display:inline-block;margin:6px 0 0;font-size:13px;font-weight:600;color:var(--acc);background:#3b1420;border-radius:999px;padding:3px 10px}
+.fsbtn{position:absolute;right:10px;bottom:10px;width:48px;height:48px;min-height:48px;padding:0;display:flex;align-items:center;justify-content:center;background:rgba(15,23,42,.75);border-color:rgba(255,255,255,.18);color:#fff;z-index:3}
+.fsbar{display:none}
+.stagewrap.fs{position:fixed;inset:0;z-index:100;height:auto;min-height:0;border-radius:0;border:0;padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left)}
+.stagewrap.fs canvas,.stagewrap.fs video{top:env(safe-area-inset-top);height:calc(100% - 76px - env(safe-area-inset-bottom) - env(safe-area-inset-top))}
+.stagewrap.fs .fsbtn{display:none}
+.stagewrap.fs .fsbar{display:flex;position:absolute;left:0;right:0;bottom:0;gap:8px;align-items:center;padding:12px max(12px,env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));background:#0F172A;border-top:1px solid var(--line)}
+.fsbar input[type=range]{flex:1;min-width:80px;height:44px;accent-color:var(--acc)}
+.fstime{font-variant-numeric:tabular-nums;color:var(--muted);font-size:14px;white-space:nowrap;min-width:58px;text-align:right}
+@media(max-width:600px){.fsbar .seg{display:none}.fstime{display:none}}
+.stagewrap.fs .hud{top:calc(10px + env(safe-area-inset-top));left:calc(10px + env(safe-area-inset-left))}
+.stagewrap.fs .tip{bottom:calc(88px + env(safe-area-inset-bottom))}
+body.fsopen{overflow:hidden}
+.stagebtn{position:absolute;top:10px;right:10px;min-height:48px;padding:0 20px;font-size:17px;box-shadow:0 4px 18px rgba(0,0,0,.5)}
+.tip{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);background:var(--acc);color:#fff;border-radius:10px;padding:8px 14px;font-weight:600;font-size:15px;pointer-events:none;white-space:nowrap;max-width:94%;overflow:hidden;text-overflow:ellipsis}
+.busy{position:absolute;inset:0;background:rgba(15,23,42,.8);display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:#fff;text-align:center;padding:20px}
+.busy.on{display:flex}
+.bar{width:min(360px,80%);height:8px;border-radius:4px;background:#475569;overflow:hidden}.bar i{display:block;height:100%;width:0;background:var(--acc)}
+.tlrow{position:relative;height:30px;border-radius:8px;background:var(--soft);margin-top:8px;touch-action:none;cursor:pointer}
+.tlrow.detail{height:46px}
+.tlrow .sel{position:absolute;top:0;bottom:0;background:rgba(224,17,95,.25);border-left:2px solid var(--acc);border-right:2px solid var(--acc)}
+.tlrow .h{position:absolute;top:-4px;bottom:-4px;width:26px;margin-left:-13px;display:flex;align-items:center;justify-content:center;touch-action:none}
+.tlrow .h::after{content:"";width:8px;height:70%;border-radius:4px;background:var(--acc)}
+.tlrow .ph{position:absolute;top:0;bottom:0;opacity:.85}
+.tlrow .phl{position:absolute;top:2px;font-size:11px;color:#fff;font-weight:600;white-space:nowrap;overflow:hidden;padding-left:4px;pointer-events:none}
+.tlrow .mk{position:absolute;top:-6px;bottom:-6px;width:28px;margin-left:-14px;touch-action:none;display:flex;justify-content:center}
+.tlrow .mk::after{content:"";width:4px;height:100%;background:#fff;border-radius:2px;box-shadow:0 0 0 1px #000}
+.tlrow .ph-head{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--ink);pointer-events:none}
+.tlrow .ph-head::before{content:"";position:absolute;top:-4px;left:-5px;border:6px solid transparent;border-top-color:var(--ink)}
+.tllab{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-top:3px;font-variant-numeric:tabular-nums}
+.transport{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--field)}
+.seg button{border:0;border-radius:0;min-width:48px;background:transparent}
+.seg button[aria-pressed=true]{background:#F8FAFC;color:#0F172A}
+.tlabel{font-variant-numeric:tabular-nums;font-size:14px;color:var(--muted);margin-left:auto;white-space:nowrap}
+.charts{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;margin-top:14px}
+@media(max-width:700px){.charts{grid-template-columns:minmax(0,1fr)}}
+.fig{position:relative;height:190px;touch-action:none}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.chead{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:6px}
+.chead h3{font-size:16px}.chead small{color:var(--muted);font-size:13px}
+.step{border-top:1px solid var(--line);padding-top:14px;margin-top:14px}
+.step:first-child{border-top:0;padding-top:0;margin-top:0}
+.step h3{font-size:17px;display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.step h3 .n{width:24px;height:24px;border-radius:50%;background:#475569;color:#fff;font-size:13px;display:inline-flex;align-items:center;justify-content:center}
+.step.done h3 .n{background:var(--ok);color:#fff}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.fld{margin-bottom:10px}
+.toggle{display:flex;align-items:center;gap:10px;min-height:44px;font-size:15px;color:var(--ink);margin:0}
+.toggle input{width:22px;height:22px;accent-color:var(--acc)}
+.note{font-size:13px;color:var(--muted);margin:6px 0 0}
+.warn{font-size:14px;color:var(--alert);margin:8px 0 0;font-weight:500}
+.mets{list-style:none;margin:0;padding:0}
+.mets li{display:flex;justify-content:space-between;gap:10px;padding:8px 4px;border-bottom:1px solid var(--line);cursor:pointer;border-radius:6px}
+.mets li:hover{background:var(--soft)}
+.mets li span:last-child{font-variant-numeric:tabular-nums;font-weight:700;white-space:nowrap;color:#F8FAFC}
+.mets li small{color:var(--muted);font-weight:400}
+.acts{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:12px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:13px;color:var(--muted);margin-top:8px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.ath{display:grid;grid-template-columns:280px minmax(0,1fr);gap:14px;align-items:start}
+@media(max-width:800px){.ath{grid-template-columns:minmax(0,1fr)}}
+.alist{list-style:none;margin:10px 0 0;padding:0}
+.alist li button{width:100%;text-align:left;border:0;border-radius:8px;background:transparent;display:flex;justify-content:space-between}
+.alist li button[aria-current=true]{background:var(--soft);color:var(--acc)}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{font-size:13px;color:var(--muted);font-weight:500}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+td .rowacts{display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap}
+td .rowacts button{min-height:40px;padding:0 10px;font-size:14px}
+.cmpsel{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
+.cmpgrid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:14px;margin-top:14px;align-items:start}
+@media(max-width:900px){.cmpgrid,.cmpsel{grid-template-columns:minmax(0,1fr)}}
+.ovl{height:420px}
+.duo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:14px}
+.duo .stagewrap{height:min(52vh,520px)}
+.tagA{color:var(--acc);font-weight:700}.tagB{color:#0aa5c2;font-weight:700}
+.modal{position:fixed;inset:0;background:rgba(15,23,42,.6);display:none;align-items:center;justify-content:center;z-index:50;padding:16px}
+.modal.on{display:flex}
+.modal .card{width:min(460px,100%)}
+.modal h2{font-size:22px;margin-bottom:12px}
+.modal .acts{margin-top:16px}
+.toast.ok{background:#14532d;border-color:var(--ok)}.toast.bad{background:#7f1d1d;border-color:var(--alert)}
+button.danger{color:#fff;background:#7f1d1d;border-color:var(--alert)}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#334155;border:1px solid #475569;box-shadow:0 6px 24px rgba(0,0,0,.5);color:#fff;padding:10px 16px;border-radius:10px;z-index:60;display:none;max-width:90vw}
+.toast.on{display:block}
+.scroll{overflow-x:auto}
+@media(max-width:600px){table{font-size:13px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="top">
+ <h1>Bar <b>Path</b></h1>
+ <nav class="tabs" role="tablist">
+  <button role="tab" aria-selected="true" data-v="analyze">Analyze</button>
+  <button role="tab" aria-selected="false" data-v="athletes">Athletes</button>
+  <button role="tab" aria-selected="false" data-v="compare">Compare</button>
+ </nav>
+ <div class="pill" id="store"><i></i><span>Connecting storage…</span></div>
+</header>
+
+<section class="view on" id="v-analyze">
+ <div class="an">
+  <div>
+   <div class="stagewrap" id="wrap">
+    <video id="vid" playsinline muted preload="auto"></video>
+    <video id="vid2" playsinline muted preload="auto" aria-hidden="true"></video>
+    <canvas id="stage"></canvas>
+    <div class="hud" id="hud"></div>
+    <div class="empty" id="empty">
+     <h2>Film the lift from the side</h2>
+     <p>Phone or iPad on a tripod at bar height, square to the plates, whole athlete in frame.</p>
+     <div class="row">
+      <label class="filebtn pri">Record a lift<input type="file" accept="video/*" capture="environment" id="fRec"></label>
+      <label class="filebtn">Choose from library<input type="file" accept="video/*" id="fLib"></label>
+     </div>
+    </div>
+    <div class="tip" id="tip" hidden></div>
+    <button class="pri stagebtn" id="stageDone" hidden>Done</button>
+    <button class="fsbtn" id="bFull" aria-label="Full screen" title="Full screen" hidden><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+    <div class="fsbar" id="fsbar">
+     <button id="fsPrev" aria-label="Previous frame">◀︎ 1</button>
+     <button id="fsPlay" class="pri" style="min-width:84px">Play</button>
+     <button id="fsNext" aria-label="Next frame">1 ▶︎</button>
+     <div class="seg" id="fsSpeed"><button data-s="0.25">¼×</button><button data-s="0.5">½×</button><button data-s="1" aria-pressed="true">1×</button></div>
+     <input type="range" id="fsScrub" min="0" max="1" step="0.001" value="0" aria-label="Scrub">
+     <span class="fstime" id="fsTime">0.00 s</span>
+     <button id="fsExit" aria-label="Exit full screen" title="Exit full screen"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg></button>
+    </div>
+    <div class="busy" id="busy"><b id="busyT">Analyzing…</b><div class="bar"><i id="busyBar"></i></div><small id="busyS"></small><button class="ghost" id="cancel" style="color:#fff;border-color:#55618a">Cancel</button></div>
+   </div>
+   <div class="tlrow" id="tlAll" aria-label="Whole video"></div>
+   <div class="tllab"><span>Whole video · drag the pink handles to trim</span><span id="durLab"></span></div>
+   <div class="tlrow detail" id="tlDet" aria-label="Trimmed lift"></div>
+   <div class="tllab"><span id="detLab">Trimmed lift</span><span id="detTime"></span></div>
+   <div class="transport">
+    <button id="bStart" title="Go to start" aria-label="Go to start">⇤</button>
+    <button id="bPrev" title="Previous frame" aria-label="Previous frame">◀︎ 1</button>
+    <button id="bPlay" class="pri" style="min-width:84px">Play</button>
+    <button id="bNext" title="Next frame" aria-label="Next frame">1 ▶︎</button>
+    <div class="seg" id="speed"><button data-s="0.25">¼×</button><button data-s="0.5">½×</button><button data-s="1" aria-pressed="true">1×</button></div>
+    <div class="seg" id="layers"><button data-l="path" aria-pressed="true">Path</button><button data-l="body" aria-pressed="true">Body</button><button data-l="full" aria-pressed="false">Full path</button></div>
+    <span class="tlabel" id="tLab">0.00 s</span>
+   </div>
+  </div>
+
+  <aside class="card" id="panel">
+   <div class="step" id="s1">
+    <h3><span class="n">1</span>The lift</h3>
+    <div class="fld"><label for="selAth">Athlete</label>
+     <div style="display:flex;gap:8px"><select id="selAth"></select><button id="bNewAth" aria-label="New athlete" style="flex:none">+ New</button></div></div>
+    <div class="grid2">
+     <div class="fld"><label for="selLift">Lift</label><select id="selLift">
+      <option value="snatch">Snatch</option><option value="clean">Clean (& jerk)</option><option value="squat">Squat</option><option value="deadlift">Deadlift</option><option value="bench">Bench press</option></select></div>
+     <div class="fld"><label for="inKg">Weight (kg)</label><input type="number" id="inKg" inputmode="decimal" min="0" step="0.5" placeholder="e.g. 70"></div>
+    </div>
+    <div class="fld"><label>Athlete faces (in the video)</label><div class="seg" id="facing"><button data-f="-1">← Left</button><button data-f="1" aria-pressed="true">Right →</button></div></div>
+    <div class="fld"><label for="selClip">Clip speed</label><select id="selClip"><option value="1">Normal</option><option value="4">Slow-mo 120 fps (×4)</option><option value="8">Slow-mo 240 fps (×8)</option></select></div>
+    <label class="toggle"><input type="checkbox" id="chkPose" checked> Track the body (stick figure + angles)</label>
+    <label class="toggle"><input type="checkbox" id="chkCam" checked> Correct for camera movement</label>
+   </div>
+   <div class="step" id="s2">
+    <h3><span class="n">2</span>Trim to the lift</h3>
+    <div class="grid2"><button id="bTrimA">Start here</button><button id="bTrimB">End here</button></div>
+    <p class="note" id="trimLab">Start just before the bar leaves the floor, end after recovery.</p>
+   </div>
+   <div class="step" id="s3">
+    <h3><span class="n">3</span>Mark the plate</h3>
+    <button id="bTap" style="width:100%">Tap the plate centre</button>
+    <div id="sizeBox" hidden>
+     <label for="rngR" style="margin-top:10px">Fine-tune the circle size if needed</label>
+     <input type="range" id="rngR" min="0.01" max="0.25" step="0.001" style="width:100%;height:44px;accent-color:var(--acc)">
+     <p class="note">The circle sizes itself to the plate. Drag on the video to move it. The 45 cm plate sets the scale.</p>
+    </div>
+   </div>
+   <div class="step" id="s4">
+    <h3><span class="n">4</span>Analyze</h3>
+    <button id="bRun" class="pri" style="width:100%" disabled>Analyze lift</button>
+    <p class="note" id="runNote">Load a video, trim it and mark the plate first.</p>
+   </div>
+   <div class="step" id="s5" hidden>
+    <h3>Results <small id="resSub" style="font:500 13px 'Red Hat Text',system-ui,sans-serif;color:var(--muted)"></small></h3>
+    <p class="chip" id="poseChip" hidden></p>
+    <ul class="mets" id="mets"></ul>
+    <div class="legend" id="legend"></div>
+    <p class="warn" id="trkWarn" hidden></p>
+    <p class="note">Drag the white markers on the lower timeline to correct phases. Tap a number to jump to that moment.</p>
+    <div class="acts">
+     <button id="bFix">Fix bar here</button>
+     <button id="bSave" class="pri">Save lift</button>
+     <button id="bExp">Export video</button>
+     <button id="bSnap">Snapshot</button>
+    </div>
+    <p class="note" id="expNote" hidden></p>
+   </div>
+   <div class="step"><button id="bNew" class="ghost" style="width:100%">Start a new video</button></div>
+  </aside>
+ </div>
+ <div class="charts">
+    <div class="card"><div class="chead"><h3>Bar speed</h3><small>vertical, m/s</small></div><div class="fig" id="cSpeed"><svg></svg></div></div>
+    <div class="card"><div class="chead"><h3>Joint angles</h3><small id="angSide">knee · hip · elbow, degrees</small></div><div class="fig" id="cAng"><svg></svg></div></div>
+   </div>
+</section>
+
+<section class="view" id="v-athletes">
+ <div class="ath">
+  <div class="card">
+   <div class="chead"><h2 style="font-size:24px">Athletes</h2><button id="bNewAth2">+ New</button></div>
+   <ul class="alist" id="alist"></ul>
+   <p class="note" id="aEmpty">No athletes yet. Add one, then save lifts to them from Analyze.</p>
+   <div id="bkBox" hidden style="border-top:1px solid var(--line);margin-top:14px;padding-top:12px">
+    <h3 style="font-size:16px;margin-bottom:6px">Backup</h3>
+    <p class="note" style="margin:0 0 8px">Everything lives on this iPad. Save a backup now and then (numbers and bar paths; videos stay on the iPad).</p>
+    <div class="grid2"><button id="bBackup">Back up</button><label class="filebtn" style="min-height:44px;font-size:15px;background:var(--soft);color:var(--ink);border:1px solid var(--line)">Restore<input type="file" accept="application/json,.json" id="fRestore"></label></div>
+   </div>
+  </div>
+  <div class="card">
+   <div class="chead"><h2 style="font-size:24px" id="aTitle">Lift history</h2>
+    <div style="display:flex;gap:8px"><button id="bRenAth" hidden>Rename</button><button id="bDelAth" class="danger" hidden>Delete athlete</button></div></div>
+   <div class="scroll"><table><thead><tr><th>Date</th><th>Lift</th><th class="num">kg</th><th class="num">Peak speed</th><th class="num">Height / ROM</th><th></th></tr></thead><tbody id="ltable"></tbody></table></div>
+   <p class="note" id="lEmpty">Pick an athlete to see their saved lifts.</p>
+  </div>
+ </div>
+</section>
+
+<section class="view" id="v-compare">
+ <div class="card cmpsel">
+  <div><label for="cmpA"><span class="tagA">A</span> lift</label><select id="cmpA"></select></div>
+  <div><label for="cmpB"><span class="tagB">B</span> lift</label><select id="cmpB"></select></div>
+ </div>
+ <div class="cmpgrid">
+  <div class="card"><div class="chead"><h3>Bar paths overlaid</h3><small>cm from the start position · athlete faces right</small></div><div class="fig ovl" id="cOvl"><svg></svg></div></div>
+  <div class="card"><div class="chead"><h3>Numbers</h3><small>B minus A</small></div><div class="scroll"><table><thead><tr><th>Metric</th><th class="num"><span class="tagA">A</span></th><th class="num"><span class="tagB">B</span></th><th class="num">Δ</th></tr></thead><tbody id="ctable"></tbody></table></div><p class="note" id="cNote">Pick two lifts. Saved lifts and the one open in Analyze are listed.</p></div>
+ </div>
+ <div class="duo">
+  <div class="stagewrap"><video id="vA" playsinline muted preload="auto"></video><canvas id="stA"></canvas><div class="hud"><span class="tagA" style="color:#ff4d8d">A</span></div></div>
+  <div class="stagewrap"><video id="vB" playsinline muted preload="auto"></video><canvas id="stB"></canvas><div class="hud"><span style="color:#4fd8f0;font-weight:700">B</span></div></div>
+ </div>
+ <div class="transport">
+  <button id="cPrev" aria-label="Previous frame">◀︎ 1</button>
+  <button id="cPlay" class="pri" style="min-width:84px">Play</button>
+  <button id="cNext" aria-label="Next frame">1 ▶︎</button>
+  <div class="seg" id="cSpeedSeg"><button data-s="0.25">¼×</button><button data-s="0.5" aria-pressed="true">½×</button><button data-s="1">1×</button></div>
+  <input type="range" id="cScrub" min="0" max="1" step="0.001" value="0" style="flex:1;min-width:160px;height:44px;accent-color:var(--acc)" aria-label="Scrub both videos">
+  <span class="tlabel" id="cLab">synced at lift-off</span>
+ </div>
+ <p class="note" id="cVidNote">Both videos are lined up at the moment the bar leaves the floor (or starts down), in real time even when one is slow-motion.</p>
+</section>
+
+<div class="modal" id="modal"><div class="card" role="dialog" aria-modal="true"><h2 id="mTitle"></h2><div id="mBody"></div><div class="acts"><button id="mNo" class="ghost">Cancel</button><button id="mYes" class="pri">OK</button></div></div></div>
+<div class="toast" id="toast"></div>
+
+<script src="core.js"></script>
+<script>
+{
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LIFTN = {snatch:'Snatch', clean:'Clean', squat:'Squat', deadlift:'Deadlift', bench:'Bench press'};
+const PHC = {'First pull':'#2f80ed','Second pull':'#e0115f','Turnover':'#f5a623','Catch':'#12b886','Recovery':'#8b7bff','Eccentric':'#2f80ed','Concentric':'#e0115f','Lowering':'#8b7bff'};
+const KEEP = [0,11,12,13,14,15,16,23,24,25,26,27,28,31,32];
+const J = {nose:0, ls:1, rs:2, le:3, re:4, lw:5, rw:6, lh:7, rh:8, lk:9, rk:10, la:11, ra:12, lf:13, rf:14};
+const dpr = () => Math.min(2, window.devicePixelRatio || 1);
+const fmt = (v, d = 2) => { if (v == null || !isFinite(v)) return '–'; const r = (+v).toFixed(d); return /^-0(\.0+)?$/.test(r) ? r.slice(1) : r; };
+const todayStr = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+/* ---------- small UI helpers ---------- */
+let toastT;
+function toast(msg, ms = 3200, kind) { const t = $('#toast'); t.textContent = msg; t.className = 'toast on' + (kind ? ' ' + kind : ''); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), ms); }
+function modal(title, bodyHTML, yes = 'OK', no = 'Cancel') {
+  return new Promise(res => {
+    $('#mTitle').textContent = title; $('#mBody').innerHTML = bodyHTML;
+    $('#mYes').textContent = yes; $('#mNo').textContent = no; $('#mNo').hidden = !no; $('#mYes').classList.toggle('danger', /^Delete/.test(yes)); $('#mYes').classList.toggle('pri', !/^Delete/.test(yes));
+    const m = $('#modal'); m.classList.add('on');
+    const first = m.querySelector('input,select'); if (first) setTimeout(() => first.focus(), 50);
+    const done = ok => { m.classList.remove('on'); $('#mYes').onclick = $('#mNo').onclick = null; res(ok); };
+    $('#mYes').onclick = () => done(true); $('#mNo').onclick = () => done(false);
+  });
+}
+function setSeg(seg, attr, val) { seg.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset[attr] === String(val)))); }
+const prefs = (() => { try { return JSON.parse(localStorage.getItem('bp-prefs') || '{}'); } catch (e) { return {}; } })();
+function savePrefs() { try { localStorage.setItem('bp-prefs', JSON.stringify(prefs)); } catch (e) {} }
+
+/* ---------- storage: Claude account (db + assets) or this device (IndexedDB) ---------- */
+const Store = {
+  mode: 'none', athletes: [], lifts: [], listeners: [],
+  changed() { this.athletes.sort((a, b) => a.name.localeCompare(b.name)); this.lifts.sort((a, b) => (b.created || 0) - (a.created || 0)); this.listeners.forEach(f => f()); },
+  async init() {
+    let db = null, user = null, assets = null, uid = null;
+    try { [db, user, assets] = await Promise.all([claude.use('db'), claude.use('user'), claude.use('assets')]); uid = user ? await user.id() : null; } catch (e) {}
+    if (db && uid && assets) { this.cloud(db, uid, assets); }
+    else { await this.local(); }
+    try { this.dl = await claude.use('downloads'); } catch (e) { this.dl = null; }
+    if (!this.dl && RAW) this.dl = {save: async ({filename, data}) => {
+      const blob = data instanceof Blob ? data : new Blob([data]);
+      const file = new File([blob], filename, {type: blob.type || (filename.endsWith('.json') ? 'application/json' : '')});
+      if (navigator.canShare && navigator.canShare({files: [file]})) { try { await navigator.share({files: [file]}); return {status: 'saved'}; } catch (e) { if (e.name === 'AbortError') throw {code: 'declined'}; } }
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = filename; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      return {status: 'saved'};
+    }};
+    renderExportAvail();
+  },
+  cloud(db, uid, assets) {
+    this.mode = 'cloud'; setPill('cloud', 'Saved to your Claude account');
+    const base = db.doc('data/users/' + uid + '/barpath');
+    this.A = base.collection('athletes'); this.L = base.collection('lifts'); this.D = base.collection('liftdata'); this.assets = assets;
+    const timer = setTimeout(() => setPill('bad', 'Storage not reachable yet'), 10000);
+    this.A.onSnapshot(s => { clearTimeout(timer); setPill('cloud', 'Saved to your Claude account'); this.athletes = s.docs.map(d => ({id: d.id, ...d.data()})); this.changed(); }, e => setPill('bad', 'Storage error: ' + e.code));
+    this.L.onSnapshot(s => { this.lifts = s.docs.map(d => ({id: d.id, ...d.data()})); this.changed(); }, () => {});
+  },
+  async local() {
+    this.mode = 'local'; setPill('local', 'Saved on this device only');
+    try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
+    this.idb = await new Promise((res, rej) => { try { const r = indexedDB.open('barpath', 1); r.onupgradeneeded = () => ['athletes','lifts','liftdata','videos'].forEach(n => r.result.createObjectStore(n)); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); } catch (e) { rej(e); } }).catch(() => null);
+    if (!this.idb) { this.mode = 'none'; setPill('bad', 'Saving unavailable here'); return; }
+    if (RAW) setPill('local', 'Saved on this iPad');
+    this.athletes = await this.all('athletes'); this.lifts = await this.all('lifts'); this.changed();
+  },
+  tx(store, mode, fn) { return new Promise((res, rej) => { const t = this.idb.transaction(store, mode), s = t.objectStore(store); const r = fn(s); t.oncomplete = () => res(r && r.result); t.onerror = () => rej(t.error); }); },
+  all(store) { return new Promise((res) => { const out = []; const c = this.idb.transaction(store).objectStore(store).openCursor(); c.onsuccess = () => { const cur = c.result; if (cur) { out.push({id: cur.key, ...cur.value}); cur.continue(); } else res(out); }; c.onerror = () => res(out); }); },
+  newId: () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8),
+  async addAthlete(name) {
+    const id = this.newId(), doc = {name, created: Date.now()};
+    if (this.mode === 'cloud') await this.A.doc(id).set(doc);
+    else if (this.mode === 'local') { await this.tx('athletes', 'readwrite', s => s.put(doc, id)); this.athletes.push({id, ...doc}); this.changed(); }
+    else throw new Error('no storage');
+    return id;
+  },
+  async renameAthlete(id, name) {
+    if (this.mode === 'cloud') await this.A.doc(id).update({name});
+    else { const a = this.athletes.find(x => x.id === id); a.name = name; const {id: _, ...d} = a; await this.tx('athletes', 'readwrite', s => s.put(d, id)); this.changed(); }
+  },
+  async deleteAthlete(id) {
+    for (const l of this.lifts.filter(x => x.athleteId === id)) await this.deleteLift(l.id);
+    if (this.mode === 'cloud') await this.A.doc(id).delete();
+    else { await this.tx('athletes', 'readwrite', s => s.delete(id)); this.athletes = this.athletes.filter(a => a.id !== id); this.changed(); }
+  },
+  async saveLift(sum, data, video) {
+    const id = this.newId(); let videoId = null;
+    if (video) {
+      if (this.mode === 'cloud') { const a = await this.assets.upload(video); videoId = a.id; }
+      else { videoId = id; await this.tx('videos', 'readwrite', s => s.put(video, id)); }
+    }
+    sum = {...sum, videoId, created: Date.now()};
+    if (this.mode === 'cloud') { await this.D.doc(id).set(data); await this.L.doc(id).set(sum); }
+    else { await this.tx('liftdata', 'readwrite', s => s.put(data, id)); await this.tx('lifts', 'readwrite', s => s.put(sum, id)); this.lifts.push({id, ...sum}); this.changed(); }
+    return id;
+  },
+  async loadLift(id) {
+    if (this.mode === 'cloud') { const s = await this.D.doc(id).get(); return s.exists ? s.data() : null; }
+    return await this.tx('liftdata', 'readonly', s => s.get(id));
+  },
+  async videoUrl(sum) {
+    if (!sum.videoId) return null;
+    if (this.mode === 'cloud') return '/_blob/' + sum.videoId;
+    const b = await this.tx('videos', 'readonly', s => s.get(sum.videoId)); return b ? URL.createObjectURL(b) : null;
+  },
+  async deleteLift(id) {
+    const sum = this.lifts.find(l => l.id === id);
+    if (this.mode === 'cloud') {
+      await this.L.doc(id).delete(); await this.D.doc(id).delete();
+      if (sum && sum.videoId) { try { await this.assets.delete(sum.videoId); } catch (e) {} }
+    } else {
+      await this.tx('lifts', 'readwrite', s => s.delete(id)); await this.tx('liftdata', 'readwrite', s => s.delete(id)); await this.tx('videos', 'readwrite', s => s.delete(id));
+      this.lifts = this.lifts.filter(l => l.id !== id); this.changed();
+    }
+  }
+};
+function setPill(cls, txt) { const p = $('#store'); p.className = 'pill ' + cls; p.querySelector('span').textContent = txt; }
+
+/* ---------- pose model (MediaPipe Pose, loaded from this page's own files) ---------- */
+let poseP = null;
+// The model files are binary, so they ship as base64 text and are handed to MediaPipe from memory.
+const RAW = !!document.querySelector('meta[name=bp-raw]'); // installable app: model files served as-is
+const BIN = {}, BINF = ['pose_landmark_full.tflite', 'pose_solution_packed_assets.data', 'pose_web.binarypb'];
+async function loadBins(onp) {
+  let done = 0;
+  await Promise.all(BINF.map(async n => {
+    if (BIN[n]) return;
+    const r = await fetch('mp/' + n + '.b64.txt'); if (!r.ok) throw new Error('model file missing');
+    const s = atob((await r.text()).trim()), u = new Uint8Array(s.length);
+    for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i);
+    BIN[n] = u.buffer; onp && onp(++done / BINF.length);
+  }));
+  if (!window.__bpPatched) {
+    window.__bpPatched = true;
+    const rf = window.fetch.bind(window);
+    window.fetch = (u, o) => { const k = typeof u === 'string' && u.startsWith('bpbin:') ? u.slice(6) : null; return k ? (BIN[k] ? Promise.resolve(new Response(BIN[k].slice(0))) : Promise.reject(new Error('missing ' + k))) : rf(u, o); };
+    const RX = window.XMLHttpRequest;
+    window.XMLHttpRequest = class extends RX {
+      open(m, u, ...r) { this._bp = typeof u === 'string' && u.startsWith('bpbin:') ? u.slice(6) : null; if (!this._bp) return super.open(m, u, ...r); }
+      send(b) {
+        if (!this._bp) return super.send(b);
+        const buf = BIN[this._bp];
+        if (!buf) { setTimeout(() => this.onerror && this.onerror(new Event('error')), 0); return; }
+        Object.defineProperty(this, 'status', {value: 200}); Object.defineProperty(this, 'readyState', {value: 4}); Object.defineProperty(this, 'response', {value: buf.slice(0)});
+        setTimeout(() => { const ev = {loaded: buf.byteLength, total: buf.byteLength, lengthComputable: true}; this.onprogress && this.onprogress(ev); this.onload && this.onload(ev); this.onreadystatechange && this.onreadystatechange(ev); }, 0);
+      }
+    };
+  }
+}
+const locate = f => !RAW && /\.(tflite|data|binarypb)$/.test(f) ? 'bpbin:' + f : 'mp/' + f;
+function loadPose(onp) {
+  if (!poseP) poseP = (RAW ? Promise.resolve() : loadBins(onp)).then(() => new Promise((res, rej) => {
+    const s = document.createElement('script'); s.src = 'mp/pose.js';
+    s.onload = async () => {
+      try {
+        const p = new window.Pose({locateFile: locate});
+        p.setOptions({modelComplexity: 1, smoothLandmarks: true, enableSegmentation: false, minDetectionConfidence: 0.5, minTrackingConfidence: 0.5});
+        let cb = null; p.onResults(r => { const c = cb; cb = null; c && c(r); });
+        await p.initialize();
+        res({send: img => new Promise((ok, bad) => { cb = ok; p.send({image: img}).catch(bad); setTimeout(() => { if (cb === ok) { cb = null; ok({}); } }, 8000); }), reset: () => p.reset()});
+      } catch (e) { rej(e); }
+    };
+    s.onerror = () => rej(new Error('pose script failed'));
+    document.head.appendChild(s);
+  }));
+  poseP.catch(() => { poseP = null; });
+  return poseP;
+}
+
+/* ---------- analysis state ---------- */
+const V = $('#vid'), C = $('#stage'), W = $('#wrap');
+const st = {
+  url: null, file: null, vw: 0, vh: 0, dur: 0, trim: [0, 0], plate: null, mode: 'idle', speed: 1,
+  layers: {path: true, body: true, full: false}, an: null, cancel: false, savedId: null, fixFrom: null
+};
+const settings = () => ({camfix: $('#chkCam').checked, lift: $('#selLift').value, facing: +($('#facing [aria-pressed=true]') || {}).dataset?.f || 1, clip: +$('#selClip').value, fps: 30, pose: $('#chkPose').checked});
+
+/* geometry: video rect inside a canvas */
+function fitRect(vw, vh, cw, ch) { const s = Math.min(cw / vw, ch / vh); const w = vw * s, h = vh * s; return {x: (cw - w) / 2, y: (ch - h) / 2, w, h}; }
+
+/* frame lookup */
+function idxAt(an, t) {
+  const f = an.frames; if (!f.length) return -1;
+  if (t <= f[0].t) return 0; if (t >= f[f.length - 1].t) return f.length - 1;
+  let lo = 0, hi = f.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (f[m].t <= t) lo = m; else hi = m; }
+  return (t - f[lo].t) < (f[hi].t - t) ? lo : hi;
+}
+function phaseIdx(an, i) { const b = an.b; for (let p = 0; p < b.length - 1; p++) if (i >= b[p] && i <= b[p + 1]) return p; return -1; }
+function phaseNames(an) { return BP.NAMES[BP.kind(an.lift)]; }
+
+/* draw one analysed lift over its video frame */
+function drawScene(ctx, video, an, R, t, opt) {
+  ctx.drawImage(video, R.x, R.y, R.w, R.h);
+  if (!an) return;
+  const s = opt.scale || 1, P = (nx, ny) => [R.x + nx * R.w, R.y + ny * R.h];
+  const ci = idxAt(an, t), f = an.frames, names = phaseNames(an);
+  if (opt.path !== false && f.length > 1) {
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    for (let i = 1; i < f.length; i++) {
+      const after = i > ci;
+      if (after && !opt.full) break;
+      const p = phaseIdx(an, i), col = p >= 0 ? PHC[names[p]] : '#c7cede';
+      const [x0, y0] = P(f[i - 1].x, f[i - 1].y), [x1, y1] = P(f[i].x, f[i].y);
+      ctx.globalAlpha = after ? 0.3 : 1;
+      ctx.strokeStyle = 'rgba(0,0,0,.55)'; ctx.lineWidth = 7 * s; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+      ctx.strokeStyle = col; ctx.lineWidth = 4 * s; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+    // start line (vertical reference through the start position)
+    const [sx, sy] = P(f[0].x, f[0].y); ctx.setLineDash([6 * s, 6 * s]); ctx.strokeStyle = 'rgba(255,255,255,.45)'; ctx.lineWidth = 1.5 * s;
+    ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx, R.y); ctx.stroke(); ctx.setLineDash([]);
+    const [bx, by] = P(f[ci].x, f[ci].y), rr = an.rN * R.w;
+    ctx.strokeStyle = '#ff4d8d'; ctx.lineWidth = 3 * s; ctx.beginPath(); ctx.arc(bx, by, rr, 0, 7); ctx.stroke();
+    ctx.fillStyle = '#ff4d8d'; ctx.beginPath(); ctx.arc(bx, by, 4 * s, 0, 7); ctx.fill();
+  }
+  if (opt.body !== false && an.pose && an.pose[ci]) drawStick(ctx, an.pose[ci], R, an.side, s);
+}
+function drawStick(ctx, p, R, side, s) {
+  const pt = k => { const i = J[k] * 3; return p[i + 2] > 0.25 ? [R.x + p[i] * R.w, R.y + p[i + 1] * R.h] : null; };
+  const near = side === 'l' ? 'l' : 'r', far = near === 'l' ? 'r' : 'l';
+  const seg = (a, b, col, w, al) => { const A = pt(a), B = pt(b); if (!A || !B) return; ctx.globalAlpha = al; ctx.strokeStyle = 'rgba(0,0,0,.5)'; ctx.lineWidth = (w + 3) * s; ctx.beginPath(); ctx.moveTo(...A); ctx.lineTo(...B); ctx.stroke(); ctx.strokeStyle = col; ctx.lineWidth = w * s; ctx.beginPath(); ctx.moveTo(...A); ctx.lineTo(...B); ctx.stroke(); };
+  ctx.lineCap = 'round';
+  for (const [sd, al] of [[far, 0.45], [near, 1]]) {
+    seg(sd + 's', sd + 'e', '#22d3ee', 5, al); seg(sd + 'e', sd + 'w', '#67e8f9', 5, al);      // upper arm, forearm
+    seg(sd + 'h', sd + 'k', '#facc15', 6, al); seg(sd + 'k', sd + 'a', '#fde047', 6, al);      // thigh, shin
+    seg(sd + 'a', sd + 'f', '#fef08a', 4, al);                                                // foot
+  }
+  seg('ls', 'rs', '#ffffff', 4, .8); seg('lh', 'rh', '#ffffff', 4, .8);
+  seg(near + 's', near + 'h', '#ffffff', 6, 1); seg(far + 's', far + 'h', '#ffffff', 4, .45);   // torso
+  const n = pt('nose'), sh = pt(near + 's');
+  if (n && sh) { ctx.globalAlpha = 1; ctx.strokeStyle = '#fff'; ctx.lineWidth = 3 * s; ctx.beginPath(); ctx.arc(n[0], n[1], 10 * s, 0, 7); ctx.stroke(); }
+  ctx.globalAlpha = 1; ctx.fillStyle = '#fff';
+  for (const k of ['s', 'e', 'w', 'h', 'k', 'a']) { const q = pt(near + k); if (q) { ctx.beginPath(); ctx.arc(q[0], q[1], 4 * s, 0, 7); ctx.fill(); } }
+}
+
+/* ---------- stage rendering ---------- */
+function sizeCanvas(cv) { const r = cv.getBoundingClientRect(), d = dpr(); const w = Math.round(r.width * d), h = Math.round(r.height * d); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } return d; }
+function render() {
+  const d = sizeCanvas(C), ctx = C.getContext('2d');
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, C.width, C.height);
+  $('#bFull').hidden = !st.url;
+  if (!st.url || !st.vw) return;
+  const R = fitRect(st.vw, st.vh, C.width, C.height), t = V.currentTime;
+  drawScene(ctx, V, st.an, R, t, {scale: d, path: st.layers.path, body: st.layers.body, full: st.layers.full});
+  if ((st.mode === 'tap' || st.mode === 'size' || st.mode === 'fix') && st.plate) {
+    const x = R.x + st.plate.x * R.w, y = R.y + st.plate.y * R.h, r = st.plate.r * R.w;
+    ctx.strokeStyle = '#ff4d8d'; ctx.lineWidth = 3 * d; ctx.setLineDash([8 * d, 5 * d]); ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.stroke(); ctx.setLineDash([]);
+    ctx.beginPath(); ctx.moveTo(x - 10 * d, y); ctx.lineTo(x + 10 * d, y); ctx.moveTo(x, y - 10 * d); ctx.lineTo(x, y + 10 * d); ctx.stroke();
+  }
+  renderHud(t); renderPlayhead(t);
+}
+function renderHud(t) {
+  const h = $('#hud'), an = st.an;
+  if (!an) { h.innerHTML = ''; return; }
+  const i = idxAt(an, t), p = phaseIdx(an, i), n = phaseNames(an);
+  const S = an.S, parts = [];
+  if (p >= 0) parts.push(`<span style="background:${PHC[n[p]]}"><b>${n[p]}</b></span>`);
+  parts.push(`<span>Speed <b>${fmt(S.vy[i])}</b> m/s</span>`, `<span>Height <b>${fmt(S.Y[i] * 100, 0)}</b> cm</span>`);
+  if (an.ang) { const k = an.ang.knee[i], hp = an.ang.hip[i]; if (k != null) parts.push(`<span>Knee <b>${fmt(k, 0)}°</b></span>`); if (hp != null) parts.push(`<span>Hip <b>${fmt(hp, 0)}°</b></span>`); }
+  h.innerHTML = parts.join('');
+}
+
+/* ---------- timelines ---------- */
+const tlAll = $('#tlAll'), tlDet = $('#tlDet');
+function detRange() { return st.an ? [st.an.frames[0].t, st.an.frames[st.an.frames.length - 1].t] : st.trim; }
+function buildTimelines() {
+  if (!st.dur) { tlAll.innerHTML = tlDet.innerHTML = ''; return; }
+  const pc = t => (t / st.dur * 100) + '%';
+  tlAll.innerHTML = `<div class="sel" style="left:${pc(st.trim[0])};width:${(st.trim[1] - st.trim[0]) / st.dur * 100}%"></div><div class="h" data-h="0" style="left:${pc(st.trim[0])}"></div><div class="h" data-h="1" style="left:${pc(st.trim[1])}"></div><div class="ph-head" id="phA"></div>`;
+  const [a, b] = detRange(), span = Math.max(1e-6, b - a), dp = t => ((t - a) / span * 100) + '%';
+  let html = '';
+  if (st.an) {
+    const f = st.an.frames, bb = st.an.b, n = phaseNames(st.an);
+    for (let p = 0; p < bb.length - 1; p++) {
+      const t0 = f[bb[p]].t, t1 = f[bb[p + 1]].t;
+      html += `<div class="ph" style="left:${dp(t0)};width:${(t1 - t0) / span * 100}%;background:${PHC[n[p]]}"></div><div class="phl" style="left:${dp(t0)};width:${(t1 - t0) / span * 100}%">${esc(n[p])}</div>`;
+    }
+    bb.forEach((ix, j) => { html += `<div class="mk" data-m="${j}" style="left:${dp(f[ix].t)}" aria-label="Phase marker"></div>`; });
+  }
+  tlDet.innerHTML = html + '<div class="ph-head" id="phD"></div>';
+  $('#durLab').textContent = fmt(st.dur) + ' s';
+  $('#detLab').textContent = st.an ? 'Lift phases · drag the white markers' : 'Trimmed lift';
+  renderPlayhead(V.currentTime);
+}
+function renderPlayhead(t) {
+  const a = $('#phA'), d = $('#phD');
+  if (a && st.dur) a.style.left = (t / st.dur * 100) + '%';
+  const [x0, x1] = detRange();
+  if (d) { d.style.display = t < x0 - 1e-3 || t > x1 + 1e-3 ? 'none' : ''; d.style.left = ((t - x0) / Math.max(1e-6, x1 - x0) * 100) + '%'; }
+  $('#tLab').textContent = fmt(Math.max(0, t - st.trim[0])) + ' s' + (st.an && st.an.clip > 1 ? ' (video)' : '');
+  $('#fsTime').textContent = fmt(Math.max(0, t - x0)) + ' s';
+  $('#fsScrub').value = Math.max(0, Math.min(1, (t - x0) / Math.max(1e-6, x1 - x0)));
+  $('#fsPlay').textContent = $('#bPlay').textContent;
+  $('#bFull').hidden = !st.url;
+  $('#detTime').textContent = fmt(x0) + ' – ' + fmt(x1) + ' s';
+  drawCharts(t);
+}
+function tlTime(el, e) { const r = el.getBoundingClientRect(); const u = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)); return u; }
+function dragOn(el, onDown) {
+  el.addEventListener('pointerdown', e => {
+    const move = onDown(e); if (!move) return;
+    el.setPointerCapture(e.pointerId); move(e);
+    const mv = ev => move(ev), up = () => { el.removeEventListener('pointermove', mv); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up); buildTimelines(); };
+    el.addEventListener('pointermove', mv); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+  });
+}
+dragOn(tlAll, e => {
+  if (!st.dur || busy) return null;
+  const h = e.target.closest('.h');
+  if (h) { const k = +h.dataset.h; return ev => { const t = tlTime(tlAll, ev) * st.dur; if (k === 0) st.trim[0] = Math.min(t, st.trim[1] - 0.1); else st.trim[1] = Math.max(t, st.trim[0] + 0.1); seek(V, st.trim[k]).then(render); buildTimelines(); updateSteps(); }; }
+  return ev => { pause(); seek(V, tlTime(tlAll, ev) * st.dur).then(render); };
+});
+dragOn(tlDet, e => {
+  if (!st.dur || busy) return null;
+  const [a, b] = detRange();
+  const mk = e.target.closest('.mk');
+  if (mk && st.an) {
+    const j = +mk.dataset.m;
+    return ev => {
+      const t = a + tlTime(tlDet, ev) * (b - a), bb = st.an.b;
+      let ix = idxAt(st.an, t); ix = Math.max(j > 0 ? bb[j - 1] : 0, Math.min(j < bb.length - 1 ? bb[j + 1] : st.an.frames.length - 1, ix));
+      bb[j] = ix; st.an.bEdited = true; recalc(); seek(V, st.an.frames[ix].t).then(render);
+    };
+  }
+  return ev => { pause(); seek(V, a + tlTime(tlDet, ev) * (b - a)).then(render); };
+});
+
+/* ---------- charts ---------- */
+function chartSvg(fig) { return fig.querySelector('svg'); }
+function drawCharts(t) { drawSpeed(t); drawAngles(t); }
+function axisChart(fig, series, t, opt) {
+  const svg = chartSvg(fig), Wd = fig.clientWidth, Ht = fig.clientHeight;
+  if (!Wd) return;
+  const an = st.an;
+  if (!an) { svg.innerHTML = `<text x="${Wd / 2}" y="${Ht / 2}" text-anchor="middle" fill="currentColor" opacity=".55" font-size="14">${esc(opt.empty)}</text>`; return; }
+  const f = an.frames, t0 = f[0].t, t1 = f[f.length - 1].t, L = 38, Rr = 8, T = 8, B = 22;
+  let lo = Infinity, hi = -Infinity;
+  series.forEach(s => s.v.forEach(v => { if (v != null && isFinite(v)) { lo = Math.min(lo, v); hi = Math.max(hi, v); } }));
+  if (!isFinite(lo)) { svg.innerHTML = `<text x="${Wd / 2}" y="${Ht / 2}" text-anchor="middle" fill="currentColor" opacity=".55" font-size="14">${esc(opt.none)}</text>`; return; }
+  if (opt.zero) { lo = Math.min(lo, 0); hi = Math.max(hi, 0); }
+  const pad = (hi - lo) * 0.08 || 1; lo -= pad; hi += pad;
+  const X = tt => L + (tt - t0) / Math.max(1e-6, t1 - t0) * (Wd - L - Rr), Y = v => T + (hi - v) / (hi - lo) * (Ht - T - B);
+  let h = '';
+  const n = phaseNames(an);
+  for (let p = 0; p < an.b.length - 1; p++) { const xa = X(f[an.b[p]].t), xb = X(f[an.b[p + 1]].t); h += `<rect x="${xa}" y="${T}" width="${Math.max(0, xb - xa)}" height="${Ht - T - B}" fill="${PHC[n[p]]}" opacity=".12"/>`; }
+  const step = opt.step(hi - lo);
+  for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) { const y = Y(v); h += `<line x1="${L}" x2="${Wd - Rr}" y1="${y}" y2="${y}" stroke="currentColor" opacity="${Math.abs(v) < 1e-9 ? .45 : .12}"/><text x="${L - 6}" y="${y + 4}" text-anchor="end" font-size="11" fill="currentColor" opacity=".6">${+v.toFixed(2)}</text>`; }
+  const real = (t1 - t0) / an.clip; h += `<text x="${Wd - Rr}" y="${Ht - 5}" text-anchor="end" font-size="11" fill="currentColor" opacity=".6">${fmt(real)} s</text><text x="${L}" y="${Ht - 5}" font-size="11" fill="currentColor" opacity=".6">0 s</text>`;
+  series.forEach(s => {
+    let d = '', pen = false;
+    s.v.forEach((v, i) => { if (v == null || !isFinite(v)) { pen = false; return; } d += (pen ? 'L' : 'M') + X(f[i].t).toFixed(1) + ' ' + Y(v).toFixed(1); pen = true; });
+    h += `<path d="${d}" fill="none" stroke="${s.c}" stroke-width="2.2" stroke-linejoin="round"/>`;
+  });
+  const ci = idxAt(an, t), px = X(f[ci].t);
+  h += `<line x1="${px}" x2="${px}" y1="${T}" y2="${Ht - B}" stroke="currentColor" stroke-width="1.5"/>`;
+  series.forEach(s => { const v = s.v[ci]; if (v != null && isFinite(v)) h += `<circle cx="${px}" cy="${Y(v)}" r="4" fill="${s.c}"/>`; });
+  if (opt.leg) { let x = L + 6; series.forEach(s => { h += `<rect x="${x}" y="${T + 4}" width="10" height="10" rx="2" fill="${s.c}"/><text x="${x + 14}" y="${T + 13}" font-size="12" fill="currentColor">${esc(s.n)}</text>`; x += 14 + s.n.length * 7 + 14; }); }
+  svg.innerHTML = h;
+}
+function drawSpeed(t) { axisChart($('#cSpeed'), st.an ? [{v: st.an.S.vy, c: '#e0115f', n: 'speed'}] : [], t, {zero: true, step: r => r > 3 ? 1 : 0.5, empty: 'Bar speed appears after analysis', none: 'No data'}); }
+function drawAngles(t) { axisChart($('#cAng'), st.an && st.an.ang ? [{v: st.an.ang.knee, c: '#d9a400', n: 'knee'}, {v: st.an.ang.hip, c: '#2f80ed', n: 'hip'}, {v: st.an.ang.elbow, c: '#0aa5c2', n: 'elbow'}] : [], t, {step: r => r > 120 ? 30 : r > 50 ? 20 : 10, empty: 'Angles appear after analysis', none: poseJob ? 'Body tracking in progress…' : st.an && !st.an.pose ? 'Body tracking was off for this lift' : 'Body not found in this clip', leg: true}); }
+for (const id of ['#cSpeed', '#cAng']) dragOn($(id), e => {
+  if (!st.an) return null;
+  return ev => { const r = $(id).getBoundingClientRect(), f = st.an.frames, u = Math.min(1, Math.max(0, (ev.clientX - r.left - 38) / (r.width - 46))); pause(); seek(V, f[0].t + u * (f[f.length - 1].t - f[0].t)).then(render); };
+});
+const roC = new ResizeObserver(() => { render(); }); roC.observe($('#cSpeed')); roC.observe($('#cAng')); roC.observe(W);
+
+/* ---------- video loading & playback ---------- */
+function seek(v, t) {
+  return new Promise(res => {
+    t = Math.max(0, Math.min(t, (v.duration || t) - 0.001));
+    if (Math.abs(v.currentTime - t) < 1e-4 && v.readyState >= 2) return res();
+    let done = false; const fin = () => { if (done) return; done = true; clearTimeout(to); v.removeEventListener('seeked', fin); res(); };
+    const to = setTimeout(fin, 2500); v.addEventListener('seeked', fin); v.currentTime = t;
+  });
+}
+async function loadFile(file) {
+  if (!file) return;
+  stopPoseJob();
+  resetAnalysis(); st.savedId = null;
+  if (st.url && st.url.startsWith('blob:')) URL.revokeObjectURL(st.url);
+  st.file = file; st.url = URL.createObjectURL(file);
+  await openVideo(st.url);
+  st.trim = [0, st.dur]; st.plate = null; st.mode = 'idle';
+  buildTimelines(); updateSteps(); render();
+  toast('Trim to the lift, then mark the plate.');
+}
+function openVideo(url) {
+  return new Promise((res, rej) => {
+    $('#empty').hidden = true;
+    V.onloadedmetadata = async () => {
+      st.vw = V.videoWidth; st.vh = V.videoHeight; st.dur = V.duration;
+      try { await V.play(); V.pause(); } catch (e) {}
+      await seek(V, 0.001); render(); res();
+    };
+    V.onerror = () => { $('#empty').hidden = false; toast('That video could not be opened. Try another file.'); rej(new Error('video')); };
+    V.src = url; V.load();
+  });
+}
+let raf = 0;
+function play() {
+  if (!st.url || busy) return;
+  const [a, b] = st.an ? detRange() : st.trim;
+  const go = () => { V.playbackRate = st.speed; V.play().catch(() => {}); $('#bPlay').textContent = 'Pause'; loop(); };
+  if (V.currentTime >= b - 0.02 || V.currentTime < a) seek(V, a).then(go); else go();
+  function loop() { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { if (V.currentTime >= b) { pause(); seek(V, b).then(render); return; } render(); if (!V.paused) loop(); }); }
+}
+function pause() { V.pause(); cancelAnimationFrame(raf); $('#bPlay').textContent = 'Play'; }
+function frameDt() { return 1 / (st.an ? st.an.fps : settings().fps); }
+$('#bPlay').onclick = () => V.paused ? play() : pause();
+$('#bPrev').onclick = () => { pause(); seek(V, V.currentTime - frameDt()).then(render); };
+$('#bNext').onclick = () => { pause(); seek(V, V.currentTime + frameDt()).then(render); };
+$('#bStart').onclick = () => { pause(); seek(V, detRange()[0]).then(render); };
+$('#speed').onclick = e => { const b = e.target.closest('button'); if (!b) return; st.speed = +b.dataset.s; setSeg($('#speed'), 's', b.dataset.s); if (!V.paused) V.playbackRate = st.speed; };
+$('#layers').onclick = e => { const b = e.target.closest('button'); if (!b) return; const k = b.dataset.l; st.layers[k] = !st.layers[k]; b.setAttribute('aria-pressed', String(st.layers[k])); render(); };
+V.addEventListener('seeked', () => { if (!busy && V.paused) render(); });
+$('#fRec').onchange = e => loadFile(e.target.files[0]);
+$('#fLib').onchange = e => loadFile(e.target.files[0]);
+document.addEventListener('keydown', e => {
+  if (!$('#v-analyze').classList.contains('on') || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || $('#modal').classList.contains('on')) return;
+  if (e.key === 'ArrowLeft') { e.preventDefault(); $('#bPrev').click(); } else if (e.key === 'ArrowRight') { e.preventDefault(); $('#bNext').click(); } else if (e.key === ' ') { e.preventDefault(); $('#bPlay').click(); }
+});
+
+/* ---------- trim, plate ---------- */
+$('#bTrimA').onclick = () => { if (!st.dur) return; st.trim[0] = Math.min(V.currentTime, st.trim[1] - 0.1); if (st.an) resetAnalysis(); buildTimelines(); updateSteps(); };
+$('#bTrimB').onclick = () => { if (!st.dur) return; st.trim[1] = Math.max(V.currentTime, st.trim[0] + 0.1); if (st.an) resetAnalysis(); buildTimelines(); updateSteps(); };
+function showStage() { const r = W.getBoundingClientRect(); if (r.top < 60 || r.bottom > innerHeight) { W.scrollIntoView({block: 'start'}); scrollBy(0, -70); } }
+function tipShow(txt) { const t = $('#tip'); t.textContent = txt; t.hidden = !txt; }
+$('#bTap').onclick = async () => {
+  if (!st.dur) return;
+  if (st.mode === 'size') { st.mode = 'idle'; tipShow(''); updateSteps(); render(); return; }
+  pause(); await seek(V, st.trim[0]); st.mode = 'tap'; tipShow('Tap the centre of the plate'); updateSteps(); render(); showStage();
+};
+/* ---------- full screen ---------- */
+function setFull(on) {
+  W.classList.toggle('fs', on); document.body.classList.toggle('fsopen', on);
+  try {
+    if (on && document.fullscreenEnabled && !document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {});
+    if (!on && document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  } catch (e) {}
+  setSeg($('#fsSpeed'), 's', st.speed);
+  requestAnimationFrame(render);
+}
+$('#bFull').onclick = () => setFull(true);
+$('#fsExit').onclick = () => setFull(false);
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && W.classList.contains('fs')) setFull(false); });
+$('#fsPrev').onclick = () => $('#bPrev').click();
+$('#fsNext').onclick = () => $('#bNext').click();
+$('#fsPlay').onclick = () => $('#bPlay').click();
+$('#fsSpeed').onclick = e => { const b = e.target.closest('button'); if (!b) return; $('#speed').querySelector(`[data-s="${b.dataset.s}"]`).click(); setSeg($('#fsSpeed'), 's', b.dataset.s); };
+$('#fsScrub').oninput = e => { const [a, b] = detRange(); pause(); seek(V, a + (+e.target.value) * (b - a)).then(render); };
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && W.classList.contains('fs')) setFull(false); });
+$('#stageDone').onclick = () => { if (st.mode === 'fix') $('#bFix').click(); else if (st.mode === 'size') $('#bTap').click(); else if (!$('#bRun').disabled) runAnalysis(); };
+$('#rngR').oninput = e => { if (st.plate) { st.plate.r = +e.target.value; render(); } };
+// find the plate edge around the tap and fit a circle to it
+function autoFit(nx, ny) {
+  try {
+    const w = Math.min(960, st.vw), h = Math.round(st.vh * w / st.vw), c = document.createElement('canvas'); c.width = w; c.height = h;
+    const x = c.getContext('2d', {willReadFrequently: true}); x.drawImage(V, 0, 0, w, h);
+    const f = BP.fitPlate(x.getImageData(0, 0, w, h).data, w, h, nx * w, ny * h);
+    return f ? {x: f.x / w, y: f.y / h, r: f.r / w} : null;
+  } catch (e) { return null; }
+}
+function stageNorm(e) {
+  const r = C.getBoundingClientRect(), R = fitRect(st.vw, st.vh, r.width, r.height);
+  return [(e.clientX - r.left - R.x) / R.w, (e.clientY - r.top - R.y) / R.h];
+}
+dragOn(C, e => {
+  if (!['tap', 'size', 'fix'].includes(st.mode)) return null;
+  return ev => {
+    const [x, y] = stageNorm(ev); if (x < 0 || x > 1 || y < 0 || y > 1) return;
+    const r = st.plate ? st.plate.r : 0.06;
+    st.plate = {x, y, r};
+    if (st.mode === 'tap') {
+      st.mode = 'size';
+      const fit = autoFit(x, y);
+      if (fit) { st.plate = fit; tipShow('Plate found — press Done, or drag / resize to adjust'); }
+      else tipShow('Could not find the edge — size the circle with the slider');
+      $('#rngR').value = st.plate.r; updateSteps();
+    }
+    if (st.mode === 'fix') tipShow('Circle on the plate? Press “Re-track from here”');
+    render();
+  };
+});
+
+/* ---------- steps state ---------- */
+function updateSteps() {
+  const has = !!st.url;
+  ['#bTrimA', '#bTrimB', '#bTap'].forEach(s => $(s).disabled = !has || busy);
+  $('#s1').classList.toggle('done', has);
+  $('#s2').classList.toggle('done', has && (st.trim[0] > 0.01 || st.trim[1] < st.dur - 0.01));
+  $('#trimLab').textContent = has ? `Lift: ${fmt(st.trim[0])} s → ${fmt(st.trim[1])} s (${fmt(st.trim[1] - st.trim[0])} s)` : 'Start just before the bar leaves the floor, end after recovery.';
+  $('#sizeBox').hidden = !(st.mode === 'size' || st.mode === 'fix');
+  $('#bTap').textContent = st.mode === 'size' ? 'Done' : st.mode === 'tap' ? 'Tap the plate on the video…' : st.plate ? 'Mark the plate again' : 'Tap the plate centre';
+  $('#bTap').classList.toggle('pri', st.mode === 'size');
+  $('#s3').classList.toggle('done', !!st.plate && st.mode !== 'tap');
+  const ready = has && st.plate && st.mode === 'idle' && !busy;
+  $('#bRun').disabled = !ready;
+  $('#runNote').textContent = !has ? 'Load a video, trim it and mark the plate first.' : !st.plate ? 'Mark the plate on the first frame of the trimmed lift.' : st.mode !== 'idle' ? 'Press Done when the circle matches the plate.' : st.an ? 'Run again after changing settings, trim or plate.' : 'Takes a few seconds per second of video.';
+  $('#s4').classList.toggle('done', !!st.an);
+  $('#s5').hidden = !st.an;
+  $('#bFix').textContent = st.mode === 'fix' ? 'Re-track from here' : 'Fix bar here';
+  const sd = $('#stageDone'), canRun = ready && !st.an; sd.hidden = !(st.mode === 'size' || st.mode === 'fix' || canRun); sd.textContent = st.mode === 'fix' ? 'Re-track from here' : st.mode === 'size' ? 'Done' : 'Analyze lift';
+  $('#bFix').classList.toggle('pri', st.mode === 'fix');
+}
+function resetAnalysis() { st.an = null; st.savedId = null; $('#s5').hidden = true; buildTimelines(); render(); updateSteps(); }
+
+/* ---------- the analysis run ---------- */
+let busy = false;
+function setBusy(on, title) { busy = on; st.cancel = false; $('#busy').classList.toggle('on', on); if (title) $('#busyT').textContent = title; $('#busyBar').style.width = '0'; $('#busyS').textContent = ''; updateSteps(); }
+function progress(u, s) { $('#busyBar').style.width = (u * 100).toFixed(1) + '%'; if (s) $('#busyS').textContent = s; }
+$('#cancel').onclick = () => { st.cancel = true; };
+
+// Analyse every frame from t0 to t1. The video is played forward (no seeking per frame, which is slow
+// because the decoder restarts from a keyframe each time). On each new frame the video pauses, the bar is
+// tracked, the body tracker gets a copy of the frame and runs while the next frame is being decoded.
+// Any frame that slips past is filled in afterwards by seeking to it.
+// Analyse every frame from t0 to t1. The video plays forward instead of seeking to each frame
+// (seeking makes the decoder restart from a keyframe every time, which was most of the wait).
+// Bar and camera tracking run on small copies of each frame as it appears. The body tracker gets its own
+// copy and works in parallel; if it falls behind, playback slows down until it keeps up.
+// Frames that slip past are filled in afterwards by seeking to them.
+async function trackRange(t0, t1, start, withPose, poseApi, out, outPose) {
+  // bar tracker canvas sized so the plate is ~48 px across; camera tracker canvas 240 px wide
+  const tw = Math.round(Math.min(st.vw, 960, Math.max(160, 48 / (2 * start.r)))), th = Math.round(st.vh * tw / st.vw);
+  const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d', {willReadFrequently: true})]; };
+  const [, tx] = mk(tw, th);
+  const cwid = Math.min(240, st.vw), [, cx2] = mk(cwid, Math.round(st.vh * cwid / st.vw));
+  const pw = Math.min(640, st.vw), ph = Math.round(st.vh * pw / st.vw);
+  const pool = [0, 1, 2].map(() => mk(pw, ph)[0]);
+  const tr = new BP.Tracker(tw, th, start.r * tw);
+  const cam = new BP.CamTracker(cwid, cx2.canvas.height, start.x * cwid, start.r * cwid), cam0 = start.cam || [0, 0];
+  const usePose = withPose && poseApi;
+  const rows = [];
+  let poseBusy = false, poseChain = Promise.resolve(), k = 0;
+  const estN = Math.max(1, Math.round((t1 - t0) * 30));
+  const poseOf = res => { const lm = res && res.poseLandmarks; return lm ? KEEP.flatMap(i => [+lm[i].x.toFixed(4), +lm[i].y.toFixed(4), +(lm[i].visibility ?? 1).toFixed(2)]) : null; };
+  const handle = (t, fill, forcePose) => {
+    tx.drawImage(V, 0, 0, tw, th); cx2.drawImage(V, 0, 0, cwid, cx2.canvas.height);
+    const img = tx.getImageData(0, 0, tw, th).data, cimg = cx2.getImageData(0, 0, cwid, cx2.canvas.height).data;
+    let r, c;
+    if (!rows.length) { r = tr.init(img, tw, th, start.x * tw, start.y * th); c = cam.init(cimg, cwid, cx2.canvas.height); }
+    else if (fill) { r = tr.trackAt(img, tw, th, fill[0] * tw, fill[1] * th); c = cam.track(cimg, cwid, cx2.canvas.height); }
+    else { r = tr.track(img, tw, th); c = cam.track(cimg, cwid, cx2.canvas.height); }
+    const row = {t, f: {t, x: r.x / tw, y: r.y / th, s: +r.score.toFixed(3), cx: +(cam0[0] + c[0] / cwid).toFixed(5), cy: +(cam0[1] + c[1] / cx2.canvas.height).toFixed(5)}, p: null, posed: false};
+    rows.push(row);
+    let skipped = false;
+    if (usePose) {
+      if (!poseBusy || forcePose) {
+        const pc = pool[k % 3]; pc.getContext('2d').drawImage(V, 0, 0, pw, ph); poseBusy = true;
+        poseChain = poseChain.then(() => poseApi.send(pc)).then(res => { row.p = poseOf(res); row.posed = true; }, () => { row.posed = true; }).finally(() => { poseBusy = false; });
+      } else skipped = true;
+    }
+    k++;
+    if (k % 4 === 0) { progress(Math.min(0.97, rows.length / estN), `${rows.length} frames`); renderPreview(rows.map(x => x.f)); }
+    return skipped;
+  };
+  await seek(V, t0);
+  if ('requestVideoFrameCallback' in HTMLVideoElement.prototype) {
+    handle(V.currentTime); await poseChain;
+    let rate = usePose ? 0.5 : 1, calm = 0; const frameDts = [];
+    await new Promise((res, rej) => {
+      let last = V.currentTime, lastPF = null, done = false;
+      const finish = () => { if (done) return; done = true; V.pause(); res(); };
+      const onFrame = (now, meta) => {
+        if (done) return;
+        if (st.cancel) { done = true; V.pause(); rej(new Error('cancelled')); return; }
+        const t = meta.mediaTime;
+        if (t > t1 + 1e-3) { finish(); return; }
+        if (t > last + 1e-4) {
+          const pf = meta.presentedFrames, jumped = lastPF != null && pf - lastPF > 1;
+          if (lastPF != null && pf > lastPF) frameDts.push((t - last) / (pf - lastPF));
+          lastPF = pf;
+          const skipped = handle(t) || jumped; last = t;
+          if (skipped) { rate = Math.max(0.1, rate * 0.7); calm = 0; V.playbackRate = rate; }
+          else if (++calm > 20 && rate < 1) { rate = Math.min(1, rate * 1.2); calm = 0; V.playbackRate = rate; }
+        }
+        if (V.ended || t >= t1 - 1e-3) { finish(); return; }
+        V.requestVideoFrameCallback(onFrame);
+      };
+      V.onended = finish;
+      V.playbackRate = rate; V.requestVideoFrameCallback(onFrame);
+      V.play().catch(e => rej(e));
+    });
+    V.onended = null; await poseChain;
+    // frames the page missed: seek to each and track it (and run the body tracker on it)
+    // true frame interval: time between callbacks divided by frames the browser presented in between
+    frameDts.sort((a, b) => a - b);
+    const dt = frameDts.length ? frameDts[frameDts.length >> 1] : 1 / 30;
+    const gaps = [];
+    for (let i = 1; i < rows.length; i++) { const g = rows[i].t - rows[i - 1].t, n = Math.round(g / dt); if (n > 1) for (let q = 1; q < n; q++) gaps.push([rows[i - 1], rows[i], q / n]); }
+    const needPose = usePose ? rows.filter(r => !r.posed) : [];
+    if (gaps.length || needPose.length) {
+      progress(0.97, 'Filling in skipped frames…');
+      for (const [a, b, u] of gaps) {
+        if (st.cancel) throw new Error('cancelled');
+        await seek(V, a.t + (b.t - a.t) * u);
+        handle(V.currentTime, [a.f.x + (b.f.x - a.f.x) * u, a.f.y + (b.f.y - a.f.y) * u], true); await poseChain;
+      }
+      rows.sort((a, b) => a.t - b.t);
+      // body pose for frames the tracker had to skip: take it from the neighbours
+      const lastIdx = rows.length - 1;
+      rows.forEach((r, i) => {
+        if (!usePose || r.posed) return;
+        let a = i - 1; while (a >= 0 && !rows[a].p) a--;
+        let b = i + 1; while (b <= lastIdx && !rows[b].p) b++;
+        if (a >= 0 && b <= lastIdx && b - a <= 6) { const u = (r.t - rows[a].t) / (rows[b].t - rows[a].t); r.p = rows[a].p.map((v, j) => +(v + (rows[b].p[j] - v) * u).toFixed(4)); }
+        else r.p = a >= 0 && i - a <= 2 ? rows[a].p : null;
+      });
+    }
+    window.__bpStats = {frames: rows.length, filled: gaps.length, poseInterp: needPose.length, endRate: rate};
+  } else {
+    for (let i = 0; i * (1 / 30) <= t1 - t0 + 1e-6; i++) {
+      if (st.cancel) throw new Error('cancelled');
+      await seek(V, t0 + i / 30); handle(V.currentTime, null, true); await poseChain;
+    }
+  }
+  rows.forEach(r => { out.push(r.f); if (usePose) outPose.push(r.p); });
+}
+function renderPreview(frames) {
+  const d = sizeCanvas(C), ctx = C.getContext('2d'), R = fitRect(st.vw, st.vh, C.width, C.height);
+  ctx.drawImage(V, R.x, R.y, R.w, R.h); ctx.strokeStyle = '#ff4d8d'; ctx.lineWidth = 3 * d; ctx.beginPath();
+  frames.forEach((f, i) => { const x = R.x + f.x * R.w, y = R.y + f.y * R.h; i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }); ctx.stroke();
+}
+$('#bRun').onclick = runAnalysis;
+async function runAnalysis() {
+  const cfg = settings(); prefs.cfg = cfg; savePrefs();
+  pause(); stopPoseJob(); setBusy(true, 'Tracking the bar…');
+  try {
+    const frames = [], tStart = performance.now();
+    await trackRange(st.trim[0], st.trim[1], st.plate, false, null, frames, []);
+    const secs = (performance.now() - tStart) / 1000;
+    const dts = frames.slice(1).map((f, i) => f.t - frames[i].t).sort((a, b) => a - b), fps = Math.round(1 / (dts[dts.length >> 1] || 1 / 30)); // after filling, frames are evenly spaced
+    st.an = buildAnalysis({frames, camfix: cfg.camfix, pose: null, lift: cfg.lift, facing: cfg.facing, clip: cfg.clip, fps, rN: st.plate.r, vw: st.vw, vh: st.vh, b: null});
+    st.savedId = null;
+    setBusy(false); afterAnalysis(); await seek(V, st.an.frames[0].t); render();
+    window.__bpLastSecs = secs;
+    if (cfg.pose) startPoseJob(st.an); else toast(`Bar path ready in ${secs.toFixed(1)} s.`);
+  } catch (e) {
+    setBusy(false); render();
+    if (e.message !== 'cancelled') toast('Analysis stopped: ' + e.message, 4000, 'bad');
+  }
+}
+
+/* Body tracking runs after the bar results are on screen, on a second hidden copy of the video,
+   so you can already review the bar path while it works. Every analysed frame gets its own body pose. */
+const V2 = $('#vid2');
+let poseJob = null;
+function stopPoseJob() { if (poseJob) { poseJob.stop = true; poseJob = null; V2.pause(); } setPoseChip(null); }
+function setPoseChip(txt) { const c = $('#poseChip'); if (!c) return; c.hidden = !txt; c.textContent = txt || ''; }
+async function startPoseJob(an) {
+  const job = {stop: false}; poseJob = job; const t0 = performance.now();
+  updateSteps(); drawAngles(V.currentTime);
+  try {
+    setPoseChip('Body tracking: loading…');
+    const api = await loadPose(u => setPoseChip(`Body tracking: loading ${Math.round(u * 100)}%`));
+    if (job.stop) return;
+    api.reset();
+    if (V2.src !== V.src) await new Promise((res, rej) => { V2.onloadedmetadata = res; V2.onerror = () => rej(new Error('video')); V2.src = V.src; V2.load(); });
+    const times = an.frames.map(f => f.t), n = times.length, poses = new Array(n).fill(undefined);
+    const pw = Math.min(640, an.vw), pc = document.createElement('canvas'); pc.width = pw; pc.height = Math.round(an.vh * pw / an.vw);
+    const px = pc.getContext('2d');
+    const poseOf = res => { const lm = res && res.poseLandmarks; return lm ? KEEP.flatMap(i => [+lm[i].x.toFixed(4), +lm[i].y.toFixed(4), +(lm[i].visibility ?? 1).toFixed(2)]) : null; };
+    const nearest = t => { let lo = 0, hi = n - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (times[m] <= t) lo = m; else hi = m; } return Math.abs(times[lo] - t) <= Math.abs(times[hi] - t) ? lo : hi; };
+    const half = 0.45 / an.fps;
+    const runOne = async () => { px.drawImage(V2, 0, 0, pc.width, pc.height); try { return poseOf(await api.send(pc)); } catch (e) { return null; } };
+    const doneCount = () => poses.filter(p => p !== undefined).length;
+    // pass 1: play through; process a frame whenever the tracker is free, slow down if it falls behind
+    await seek(V2, times[0]);
+    poses[0] = await runOne();
+    if ('requestVideoFrameCallback' in HTMLVideoElement.prototype) {
+      let rate = 0.5, calm = 0, busy = false, lastRun = Promise.resolve();
+      await new Promise(res => {
+        let done = false; const finish = () => { if (!done) { done = true; V2.pause(); res(); } };
+        const onFrame = (now, meta) => {
+          if (done) return;
+          if (job.stop) { finish(); return; }
+          const t = meta.mediaTime, i = nearest(t);
+          if (t > times[n - 1] + half) { finish(); return; }
+          if (Math.abs(times[i] - t) <= half && poses[i] === undefined) {
+            if (!busy) { busy = true; lastRun = runOne().then(p => { poses[i] = p; busy = false; }); if (++calm > 20 && rate < 1) { rate = Math.min(1, rate * 1.2); calm = 0; V2.playbackRate = rate; } }
+            else { rate = Math.max(0.1, rate * 0.75); calm = 0; V2.playbackRate = rate; }
+          }
+          setPoseChip(`Body tracking ${Math.round(doneCount() / n * 100)}%`);
+          if (V2.ended) { finish(); return; }
+          V2.requestVideoFrameCallback(onFrame);
+        };
+        V2.onended = finish; V2.playbackRate = rate; V2.requestVideoFrameCallback(onFrame); V2.play().catch(finish);
+      });
+      V2.onended = null;
+      await lastRun; // let the last running pose finish
+    }
+    // pass 2: any frame still missing gets its own seek
+    for (let i = 0; i < n; i++) {
+      if (job.stop) return;
+      if (poses[i] !== undefined) continue;
+      await seek(V2, times[i]); poses[i] = await runOne();
+      setPoseChip(`Body tracking ${Math.round(doneCount() / n * 100)}%`);
+    }
+    if (job.stop || st.an !== an) return;
+    const keepB = an.bEdited ? an.b : null;
+    const next = buildAnalysis({...an, pose: poses.map(p => p || null), poseRaw: poses.map(p => p || null), b: keepB}); next.bEdited = an.bEdited;
+    st.an = next; poseJob = null; setPoseChip(null);
+    afterAnalysis(); render();
+    toast(`Body tracking done (${((performance.now() - t0) / 1000).toFixed(1)} s).`, 3200, 'ok');
+    window.__bpPoseSecs = (performance.now() - t0) / 1000;
+  } catch (e) {
+    if (poseJob === job) { poseJob = null; setPoseChip(null); toast('Body tracking could not run — bar results are unaffected.'); updateSteps(); }
+  }
+}
+// builds series, angles, phases and metrics for any lift (live or saved)
+function buildAnalysis(d) {
+  const an = {...d};
+  const camOn = an.camfix !== false;
+  const toPx = an.frames.map(f => ({t: f.t, x: (f.x - (camOn ? f.cx || 0 : 0)) * an.vw, y: (f.y - (camOn ? f.cy || 0 : 0)) * an.vh}));
+  an.S = BP.series(toPx, an.rN * an.vw, an.facing, an.clip);
+  an.ang = null; an.side = an.facing === 1 ? 'r' : 'l';
+  let kneeH = null;
+  // the stored body data stays raw; the drawn stick figure and angles use the refined version
+  an.poseRaw = d.poseRaw || d.pose || null;
+  if (an.poseRaw && an.poseRaw.some(p => p)) {
+    try { an.pose = BP.refinePose(an.poseRaw, an.frames, an.frames.map(f => f.t / an.clip), an.vw, an.vh, an.rN * an.vw, an.facing); }
+    catch (e) { an.pose = an.poseRaw; }
+  } else an.pose = an.poseRaw;
+  if (an.pose && an.pose.some(p => p)) {
+    const vis = side => an.pose.reduce((s, p) => s + (p ? ['s', 'h', 'k', 'a'].reduce((q, k) => q + p[J[side + k] * 3 + 2], 0) : 0), 0);
+    an.side = vis('l') > vis('r') ? 'l' : 'r';
+    const g = (p, k) => p && p[J[k] * 3 + 2] > 0.2 ? [p[J[k] * 3] * an.vw, p[J[k] * 3 + 1] * an.vh] : null;
+    const A = (a, b, c) => an.pose.map(p => { const P = g(p, an.side + a), Q = g(p, an.side + b), R = g(p, an.side + c); return P && Q && R ? BP.angle(P, Q, R) : null; });
+    // fill short gaps (≤ 6 frames) linearly, then a 5-frame median + mean to calm the jitter
+    const fill = arr => { const a = arr.slice(); let i = 0; while (i < a.length) { if (a[i] != null) { i++; continue; } let j = i; while (j < a.length && a[j] == null) j++; if (i > 0 && j < a.length && j - i <= 6) for (let k = i; k < j; k++) a[k] = a[i - 1] + (a[j] - a[i - 1]) * (k - i + 1) / (j - i + 1); i = j; } return a; };
+    const med = arr => arr.map((v, i) => { if (v == null) return null; const w = []; for (let j = i - 2; j <= i + 2; j++) if (arr[j] != null) w.push(arr[j]); w.sort((x, y) => x - y); return w[w.length >> 1]; });
+    const sm = arr => { const m = med(fill(arr)); return m.map((v, i) => { if (v == null) return null; let s = 0, c = 0; for (let j = i - 1; j <= i + 1; j++) if (m[j] != null) { s += m[j]; c++; } return s / c; }); };
+    an.ang = {knee: sm(A('h', 'k', 'a')), hip: sm(A('s', 'h', 'k')), elbow: sm(A('s', 'e', 'w'))};
+    const p0 = an.pose.find(p => p), kn = g(p0, an.side + 'k');
+    if (kn) kneeH = -(kn[1] - toPx[0].y) * an.S.m;
+  }
+  if (!an.b || an.b.length !== BP.NAMES[BP.kind(an.lift)].length + 1) an.b = BP.autoPhases(an.S, an.lift, kneeH);
+  an.met = BP.metrics(an.S, an.lift, an.b, an.ang);
+  return an;
+}
+function recalc() { st.an.met = BP.metrics(st.an.S, st.an.lift, st.an.b, st.an.ang); renderResults(); buildTimelines(); }
+function afterAnalysis() { updateSteps(); renderResults(); buildTimelines(); }
+function renderResults() {
+  const an = st.an; if (!an) return;
+  $('#resSub').textContent = `${LIFTN[an.lift]}${an.clip > 1 ? ' · slow-mo ×' + an.clip : ''}`;
+  $('#mets').innerHTML = an.met.map((m, i) => `<li data-i="${i}"><span>${esc(m[0])}</span><span>${esc(m[1])} <small>${esc(m[2])}</small></span></li>`).join('');
+  const n = phaseNames(an); $('#legend').innerHTML = n.map(k => `<span><i style="background:${PHC[k]}"></i>${esc(k)}</span>`).join('');
+  const ref = an.frames.slice(1, 7).map(f => f.s).sort((a, b) => a - b)[2] || 0.5;
+  const low = an.frames.map((f, i) => [f.s, i]).filter(x => x[0] < ref * 0.33);
+  const w = $('#trkWarn');
+  if (low.length) { const t = (an.frames[low[0][1]].t - an.frames[0].t); w.hidden = false; w.textContent = `Tracking is unsure from about ${fmt(t, 1)} s (${low.length} frames). Step there, check the circle and use “Fix bar here” if it is off the plate.`; }
+  else w.hidden = true;
+  if (an.pose && !an.pose.some(p => p)) { w.hidden = false; w.textContent = (w.textContent ? w.textContent + ' ' : '') + 'The body was not found — make sure the whole athlete is in frame.'; }
+}
+$('#mets').onclick = e => { const li = e.target.closest('li'); if (!li || !st.an) return; const m = st.an.met[+li.dataset.i]; if (m[3] != null) { pause(); seek(V, st.an.frames[m[3]].t).then(render); } };
+
+/* fix tracking from the current frame */
+$('#bFix').onclick = async () => {
+  if (!st.an) return;
+  pause();
+  if (st.mode !== 'fix') {
+    const i = idxAt(st.an, V.currentTime); await seek(V, st.an.frames[i].t);
+    const f = st.an.frames[i]; st.plate = {x: f.x, y: f.y, r: st.an.rN}; st.fixFrom = i; st.mode = 'fix';
+    $('#rngR').value = st.an.rN; tipShow('Drag the circle onto the plate'); updateSteps(); render(); showStage(); return;
+  }
+  const i = st.fixFrom, an = st.an; st.mode = 'idle'; tipShow(''); setBusy(true, 'Re-tracking…');
+  try {
+    let poseApi = null; if (an.pose) { try { poseApi = await loadPose(); } catch (e) {} }
+    const frames = [], pose = [];
+    await trackRange(an.frames[i].t, an.frames[an.frames.length - 1].t, {...st.plate, r: an.rN, cam: [an.frames[i].cx || 0, an.frames[i].cy || 0]}, false, null, frames, pose);
+    an.frames = an.frames.slice(0, i).concat(frames).slice(0, an.frames.length);
+    const hadJob = !!poseJob; stopPoseJob();
+    st.an = buildAnalysis({...an, b: null}); st.savedId = null;
+    if (hadJob) startPoseJob(st.an);
+    setBusy(false); afterAnalysis(); await seek(V, an.frames[i].t); render(); toast('Bar path re-tracked from this frame.');
+  } catch (e) { setBusy(false); render(); updateSteps(); }
+};
+
+/* ---------- new video ---------- */
+$('#bNew').onclick = () => { stopPoseJob(); pause(); resetAnalysis(); st.url = null; st.file = null; st.dur = 0; st.plate = null; st.mode = 'idle'; V.removeAttribute('src'); V.load(); $('#empty').hidden = false; tipShow(''); $('#fRec').value = $('#fLib').value = ''; buildTimelines(); updateSteps(); render(); };
+
+/* ---------- recording (export + re-encode for saving) ---------- */
+function pickMime() { if (!window.MediaRecorder) return null; for (const m of ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm']) if (MediaRecorder.isTypeSupported(m)) return m; return null; }
+// plays [a,b] of `video` and records what `draw` paints on a canvas of size w×h
+async function recordCanvas(video, a, b, w, h, rate, bits, draw, label) {
+  const mime = pickMime(); if (!mime) throw new Error('Video recording is not supported in this browser');
+  const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const ctx = cv.getContext('2d');
+  await seek(video, a); draw(ctx, a);
+  const stream = cv.captureStream(30), rec = new MediaRecorder(stream, {mimeType: mime, videoBitsPerSecond: bits}), chunks = [];
+  rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+  const stopped = new Promise(r => rec.onstop = r);
+  rec.start(250);
+  video.playbackRate = rate; await video.play().catch(() => {});
+  await new Promise(res => {
+    const tick = () => {
+      if (st.cancel || video.currentTime >= b || video.ended) { video.pause(); res(); return; }
+      draw(ctx, video.currentTime); progress((video.currentTime - a) / (b - a), label);
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+  draw(ctx, b); await sleep(300); rec.stop(); await stopped; stream.getTracks().forEach(t => t.stop());
+  if (st.cancel) throw new Error('cancelled');
+  return {blob: new Blob(chunks, {type: mime.split(';')[0]}), ext: mime.includes('mp4') ? 'mp4' : 'webm'};
+}
+function outSize(maxSide) { const s = Math.min(1, maxSide / Math.max(st.vw, st.vh)); return [Math.round(st.vw * s / 2) * 2, Math.round(st.vh * s / 2) * 2]; }
+function renderExportAvail() {
+  const ok = !!Store.dl;
+  $('#bExp').disabled = $('#bSnap').disabled = !ok;
+  const n = $('#expNote'); n.hidden = ok; n.textContent = ok ? '' : 'Export and snapshot need the page open in Claude.';
+  $('#bSave').disabled = Store.mode === 'none';
+}
+function hudLines(an, i) {
+  const S = an.S, n = phaseNames(an), p = phaseIdx(an, i), L = [];
+  if (p >= 0) L.push(n[p]);
+  L.push(`Speed ${fmt(S.vy[i])} m/s`, `Height ${fmt(S.Y[i] * 100, 0)} cm`);
+  if (an.ang) { if (an.ang.knee[i] != null) L.push(`Knee ${fmt(an.ang.knee[i], 0)}°`); if (an.ang.hip[i] != null) L.push(`Hip ${fmt(an.ang.hip[i], 0)}°`); }
+  return L;
+}
+function athleteName(id) { const a = Store.athletes.find(x => x.id === id); return a ? a.name : ''; }
+function titleLine() { const c = settings(), a = athleteName($('#selAth').value), kg = $('#inKg').value; return [a, LIFTN[st.an ? st.an.lift : c.lift], kg ? kg + ' kg' : ''].filter(Boolean).join(' · '); }
+function drawExportFrame(ctx, w, h, t, an) {
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, w, h);
+  const s = w / 1000;
+  drawScene(ctx, V, an, {x: 0, y: 0, w, h}, t, {scale: Math.max(1, s * 1.4), path: st.layers.path, body: st.layers.body, full: false});
+  const i = idxAt(an, t), L = hudLines(an, i), fs = Math.round(Math.max(16, w / 42));
+  ctx.font = `600 ${fs}px "Red Hat Text", system-ui, sans-serif`; ctx.textBaseline = 'top';
+  let y = fs * 0.6; const tl = titleLine();
+  const box = (txt, col) => { const tw = ctx.measureText(txt).width; ctx.fillStyle = col || 'rgba(15,23,42,.8)'; ctx.fillRect(fs * 0.6, y, tw + fs * 0.8, fs * 1.5); ctx.fillStyle = '#fff'; ctx.fillText(txt, fs, y + fs * 0.25); y += fs * 1.7; };
+  if (tl) box(tl, '#334155');
+  const n = phaseNames(an), p = phaseIdx(an, i);
+  L.forEach((l, k) => box(l, k === 0 && p >= 0 ? PHC[n[p]] : null));
+}
+$('#bExp').onclick = async () => {
+  if (!st.an || !Store.dl) return;
+  if (poseJob) { toast('Body tracking is still running — one moment.'); return; }
+  pause(); const an = st.an, [a, b] = detRange(), [w, h] = outSize(1280);
+  setBusy(true, `Exporting video at ${st.speed === 1 ? 'normal' : st.speed + '×'} speed…`);
+  try {
+    const out = await recordCanvas(V, a, b, w, h, st.speed, 8e6, (ctx, t) => drawExportFrame(ctx, w, h, t, an), 'Recording the overlay');
+    setBusy(false); render();
+    await saveFile(`barpath-${(titleLine() || 'lift').replace(/[^\w]+/g, '-').toLowerCase()}-${todayStr()}.${out.ext}`, out.blob);
+  } catch (e) { setBusy(false); render(); if (e.message !== 'cancelled') toast(e.message); }
+};
+async function saveFile(name, blob) {
+  try { await Store.dl.save({filename: name, data: blob}); toast('Saved ' + name); }
+  catch (e) { if (e && e.code === 'declined') return; toast(e && e.code === 'too_large' ? 'File too large to save here.' : 'Could not save the file' + (e && e.code ? ' (' + e.code + ')' : '') + '.'); }
+}
+$('#bSnap').onclick = async () => {
+  if (!st.an || !Store.dl) return;
+  if (poseJob) { toast('Body tracking is still running — one moment.'); return; }
+  pause(); const an = st.an, [w, h] = outSize(1400), side = Math.round(Math.max(420, w * 0.34));
+  const cv = document.createElement('canvas'); cv.width = w + side; cv.height = Math.max(h, 900); const ctx = cv.getContext('2d');
+  ctx.fillStyle = '#334155'; ctx.fillRect(0, 0, cv.width, cv.height); ctx.fillStyle = '#0F172A'; ctx.fillRect(0, 0, w, cv.height);
+  const oy = Math.round((cv.height - h) / 2), t = V.currentTime;
+  ctx.save(); ctx.translate(0, oy);
+  drawScene(ctx, V, an, {x: 0, y: 0, w, h}, t, {scale: Math.max(1.4, w / 700), path: true, body: st.layers.body, full: true});
+  ctx.restore();
+  const x0 = w + 36, f = n => `${n}px "Red Hat Text", system-ui, sans-serif`;
+  let y = 60; ctx.fillStyle = '#F8FAFC'; ctx.font = `700 34px "Red Hat Display", system-ui, sans-serif`; ctx.fillText(titleLine() || LIFTN[an.lift], x0, y);
+  y += 30; ctx.font = f(18); ctx.fillStyle = '#CBD5E1'; ctx.fillText(todayStr() + (an.clip > 1 ? ` · slow-mo ×${an.clip}` : ''), x0, y); y += 40;
+  ctx.font = f(20);
+  an.met.forEach(m => { ctx.fillStyle = '#F8FAFC'; ctx.fillText(m[0], x0, y); const v = `${m[1]} ${m[2]}`; ctx.font = `600 20px "Red Hat Text", system-ui, sans-serif`; ctx.fillText(v, w + side - 36 - ctx.measureText(v).width, y); ctx.font = f(20); ctx.fillStyle = '#475569'; ctx.fillRect(x0, y + 12, side - 72, 1); y += 40; });
+  y += 10; const n = phaseNames(an); ctx.font = f(17);
+  n.forEach(k => { ctx.fillStyle = PHC[k]; ctx.fillRect(x0, y - 13, 14, 14); ctx.fillStyle = '#F8FAFC'; ctx.fillText(k, x0 + 22, y); y += 28; });
+  const blob = await new Promise(r => cv.toBlob(r, 'image/png'));
+  await saveFile(`barpath-${(titleLine() || 'lift').replace(/[^\w]+/g, '-').toLowerCase()}-${todayStr()}.png`, blob);
+  render();
+};
+
+/* ---------- saving a lift ---------- */
+$('#bSave').onclick = async () => {
+  if (!st.an) return;
+  if (poseJob) { toast('Body tracking is still running — one moment.'); return; }
+  if (Store.mode === 'none') { toast('Saving is not available in this view.'); return; }
+  if (st.savedId) { toast('This lift is already saved.'); return; }
+  if (!Store.athletes.length || !$('#selAth').value) { const id = await askNewAthlete(); if (!id) return; }
+  const ok = await modal('Save lift', `<div class="fld"><label for="mAth">Athlete</label><select id="mAth">${Store.athletes.map(a => `<option value="${esc(a.id)}"${a.id === $('#selAth').value ? ' selected' : ''}>${esc(a.name)}</option>`).join('')}</select></div>
+    <div class="grid2"><div class="fld"><label for="mKg">Weight (kg)</label><input id="mKg" type="number" inputmode="decimal" value="${esc($('#inKg').value)}"></div><div class="fld"><label for="mDate">Date</label><input id="mDate" type="text" value="${todayStr()}"></div></div>
+    <div class="fld"><label for="mNote">Note (optional)</label><input id="mNote" type="text" placeholder="e.g. 85% single, good positions"></div>
+    <label class="toggle"><input type="checkbox" id="mVid" checked> Keep the video (needed for side-by-side)</label>`, 'Save', 'Cancel');
+  if (!ok) return;
+  const athleteId = $('#mAth').value, kg = parseFloat($('#mKg').value) || null, date = $('#mDate').value.trim() || todayStr(), note = $('#mNote').value.trim(), keepVid = $('#mVid').checked;
+  pause(); setBusy(true, 'Saving the lift…');
+  try {
+    const an = st.an, [a, b] = detRange();
+    let video = null, offset = 0;
+    if (keepVid) {
+      if (st.file && st.file.size <= 19.5 * 1048576) { video = st.file; }
+      else {
+        const [w, h] = outSize(1280);
+        const out = await recordCanvas(V, a, b, w, h, 1, 3e6, (ctx, t) => ctx.drawImage(V, 0, 0, w, h), 'Making a smaller copy of the video');
+        if (out.blob.size > 19.5 * 1048576) toast('Video too large to keep — saving the numbers only.'); else { video = out.blob; offset = a; }
+      }
+    }
+    progress(0.95, 'Writing…');
+    const frames = {t: an.frames.map(f => +(f.t - offset).toFixed(4)), x: an.frames.map(f => +f.x.toFixed(5)), y: an.frames.map(f => +f.y.toFixed(5)), s: an.frames.map(f => f.s), cx: an.frames.map(f => f.cx || 0), cy: an.frames.map(f => f.cy || 0)};
+    const data = {v: 1, camfix: an.camfix !== false, lift: an.lift, facing: an.facing, clip: an.clip, fps: an.fps, rN: an.rN, vw: an.vw, vh: an.vh, b: an.b, frames, pose: an.poseRaw ? an.poseRaw.map(p => p || 0) : null};
+    const key = an.met.slice(0, 3).map(m => ({n: m[0], v: m[1], u: m[2]}));
+    const sum = {athleteId, lift: an.lift, kg, date, note, key, clip: an.clip};
+    if (JSON.stringify(data).length > 240000) { data.pose = null; toast('Long clip: body data not stored, bar path kept.'); }
+    st.savedId = await Store.saveLift(sum, data, video);
+    setBusy(false); render(); toast('Lift saved to ' + athleteName(athleteId) + '.', 3200, 'ok');
+  } catch (e) { setBusy(false); render(); if (e.message !== 'cancelled') toast('Could not save: ' + (e.code || e.message), 4000, 'bad'); }
+};
+async function askNewAthlete() {
+  const ok = await modal('New athlete', '<div class="fld"><label for="mName">Name</label><input id="mName" type="text" autocomplete="off"></div>', 'Add', 'Cancel');
+  if (!ok) return null;
+  const name = $('#mName').value.trim(); if (!name) return null;
+  try { const id = await Store.addAthlete(name); prefs.ath = id; savePrefs(); setTimeout(() => { $('#selAth').value = id; curAth = id; renderAthletes(); }, 300); $('#selAth').value = id; return id; }
+  catch (e) { toast('Could not add athlete: ' + (e.code || e.message)); return null; }
+}
+$('#bNewAth').onclick = askNewAthlete; $('#bNewAth2').onclick = askNewAthlete;
+$('#selAth').onchange = e => { prefs.ath = e.target.value; savePrefs(); };
+
+/* open a saved lift into Analyze */
+async function openSaved(id) {
+  const sum = Store.lifts.find(l => l.id === id); if (!sum) return;
+  switchView('analyze'); pause(); stopPoseJob(); setBusy(true, 'Opening lift…');
+  try {
+    const d = await Store.loadLift(id); if (!d) throw new Error('lift data missing');
+    const url = await Store.videoUrl(sum);
+    resetAnalysis();
+    const frames = d.frames.t.map((t, i) => ({t, x: d.frames.x[i], y: d.frames.y[i], s: d.frames.s[i], cx: d.frames.cx ? d.frames.cx[i] : 0, cy: d.frames.cy ? d.frames.cy[i] : 0}));
+    if (url) { st.file = null; st.url = url; await openVideo(url); }
+    else { st.url = null; st.dur = 0; }
+    st.an = buildAnalysis({frames, camfix: d.camfix, pose: d.pose ? d.pose.map(p => p || null) : null, lift: d.lift, facing: d.facing, clip: d.clip, fps: d.fps, rN: d.rN, vw: d.vw, vh: d.vh, b: d.b});
+    st.trim = [frames[0].t, frames[frames.length - 1].t]; st.plate = {x: frames[0].x, y: frames[0].y, r: d.rN}; st.mode = 'idle'; st.savedId = id;
+    $('#selLift').value = d.lift; setSeg($('#facing'), 'f', d.facing); $('#selClip').value = String(d.clip);
+    $('#selAth').value = sum.athleteId; $('#inKg').value = sum.kg ?? '';
+    setBusy(false); afterAnalysis();
+    if (url) { await seek(V, frames[0].t); } else toast('This lift was saved without video — numbers and charts only.');
+    render();
+  } catch (e) { setBusy(false); toast('Could not open: ' + (e.code || e.message)); }
+}
+
+/* ---------- athletes view ---------- */
+let curAth = prefs.ath || null;
+function renderAthSelect() {
+  const sel = $('#selAth'), cur = sel.value || prefs.ath;
+  sel.innerHTML = Store.athletes.length ? Store.athletes.map(a => `<option value="${esc(a.id)}">${esc(a.name)}</option>`).join('') : '<option value="">No athletes yet</option>';
+  if (Store.athletes.some(a => a.id === cur)) sel.value = cur;
+}
+function keyStr(l, names) { const k = (l.key || []).find(x => names.includes(x.n)); return k ? `${k.v} ${k.u}` : '–'; }
+function renderAthletes() {
+  renderAthSelect();
+  $('#bkBox').hidden = Store.mode !== 'local';
+  if (!Store.athletes.some(a => a.id === curAth)) curAth = Store.athletes[0] ? Store.athletes[0].id : null;
+  $('#aEmpty').hidden = Store.athletes.length > 0;
+  $('#alist').innerHTML = Store.athletes.map(a => { const n = Store.lifts.filter(l => l.athleteId === a.id).length; return `<li><button data-a="${esc(a.id)}" aria-current="${a.id === curAth}"><span>${esc(a.name)}</span><small>${n} lift${n === 1 ? '' : 's'}</small></button></li>`; }).join('');
+  const lifts = Store.lifts.filter(l => l.athleteId === curAth);
+  $('#aTitle').textContent = curAth ? athleteName(curAth) : 'Lift history';
+  $('#bRenAth').hidden = $('#bDelAth').hidden = !curAth;
+  $('#lEmpty').hidden = lifts.length > 0; $('#lEmpty').textContent = curAth ? 'No saved lifts yet. Analyze a lift and press Save.' : 'Pick an athlete to see their saved lifts.';
+  $('#ltable').innerHTML = lifts.map(l => `<tr><td>${esc(l.date)}${l.note ? `<br><small style="color:var(--muted)">${esc(l.note)}</small>` : ''}</td><td>${esc(LIFTN[l.lift] || l.lift)}${l.videoId ? '' : ' <small style="color:var(--muted)">(no video)</small>'}</td><td class="num">${esc(l.kg ?? '–')}</td><td class="num">${esc(keyStr(l, ['Peak bar speed', 'Peak concentric speed']))}</td><td class="num">${esc(keyStr(l, ['Max pull height', 'Mean concentric speed']))}</td>
+    <td><div class="rowacts"><button data-open="${esc(l.id)}">Open</button><button data-ca="${esc(l.id)}">As A</button><button data-cb="${esc(l.id)}">As B</button><button class="danger" data-del="${esc(l.id)}" aria-label="Delete lift">Delete</button></div></td></tr>`).join('');
+  renderCmpSelects();
+}
+Store.listeners.push(renderAthletes);
+async function makeBackup() {
+  if (!Store.dl) { toast('Saving files is not available here.'); return; }
+  const lifts = [];
+  for (const l of Store.lifts) { const d = await Store.loadLift(l.id); lifts.push({...l, data: d}); }
+  const json = JSON.stringify({app: 'barpath', v: 1, saved: todayStr(), athletes: Store.athletes, lifts});
+  try { await Store.dl.save({filename: `barpath-backup-${todayStr()}.json`, data: new Blob([json], {type: 'application/json'})}); toast('Backup saved.', 3200, 'ok'); }
+  catch (e) { if (!e || e.code !== 'declined') toast('Could not save the backup.'); }
+}
+async function restoreBackup(file) {
+  try {
+    const b = JSON.parse(await file.text()); if (b.app !== 'barpath') throw new Error('not a Bar Path backup');
+    if (!await modal('Restore backup?', `<p>${esc(b.athletes.length)} athletes and ${esc(b.lifts.length)} lifts from ${esc(b.saved)} will be added. Lifts already on this iPad are kept.</p>`, 'Restore')) return;
+    for (const a of b.athletes) { const {id, ...d} = a; await Store.tx('athletes', 'readwrite', st2 => st2.put(d, id)); }
+    for (const l of b.lifts) { const {id, data, ...sum} = l; if (data) await Store.tx('liftdata', 'readwrite', st2 => st2.put(data, id)); if (!Store.lifts.some(x => x.id === id)) sum.videoId = sum.videoId && (await Store.tx('videos', 'readonly', st2 => st2.get(sum.videoId))) ? sum.videoId : null; await Store.tx('lifts', 'readwrite', st2 => st2.put(sum, id)); }
+    Store.athletes = await Store.all('athletes'); Store.lifts = await Store.all('lifts'); Store.changed();
+    toast('Backup restored.', 3200, 'ok');
+  } catch (e) { toast('Could not restore: ' + e.message); }
+}
+$('#bBackup').onclick = makeBackup;
+$('#fRestore').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) restoreBackup(f); };
+$('#alist').onclick = e => { const b = e.target.closest('button'); if (!b) return; curAth = b.dataset.a; renderAthletes(); };
+$('#ltable').onclick = async e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.open) openSaved(b.dataset.open);
+  if (b.dataset.ca) { cmpPick.A = b.dataset.ca; switchView('compare'); }
+  if (b.dataset.cb) { cmpPick.B = b.dataset.cb; switchView('compare'); }
+  if (b.dataset.del) { if (await modal('Delete this lift?', '<p>The numbers and the saved video are removed for good.</p>', 'Delete', 'Keep')) { try { await Store.deleteLift(b.dataset.del); toast('Lift deleted.'); } catch (er) { toast('Could not delete: ' + (er.code || er.message)); } } }
+};
+$('#bRenAth').onclick = async () => {
+  if (!curAth) return;
+  if (!await modal('Rename athlete', `<div class="fld"><label for="mName">Name</label><input id="mName" type="text" value="${esc(athleteName(curAth))}"></div>`, 'Save')) return;
+  const n = $('#mName').value.trim(); if (n) Store.renameAthlete(curAth, n).catch(e => toast('Could not rename: ' + (e.code || e.message)));
+};
+$('#bDelAth').onclick = async () => {
+  if (!curAth) return;
+  const n = Store.lifts.filter(l => l.athleteId === curAth).length;
+  if (!await modal('Delete ' + athleteName(curAth) + '?', `<p>This also deletes ${n} saved lift${n === 1 ? '' : 's'} and their videos.</p>`, 'Delete', 'Keep')) return;
+  Store.deleteAthlete(curAth).then(() => toast('Athlete deleted.')).catch(e => toast('Could not delete: ' + (e.code || e.message)));
+};
+
+/* ---------- compare view ---------- */
+const cmpPick = {A: '', B: ''}, cmp = {A: null, B: null, speed: 0.5, rel: 0, playing: false};
+const vA = $('#vA'), vB = $('#vB');
+function liftLabel(l) { return `${athleteName(l.athleteId) || '?'} – ${LIFTN[l.lift] || l.lift}${l.kg ? ' ' + l.kg + ' kg' : ''} – ${l.date}`; }
+function renderCmpSelects() {
+  const opts = [`<option value="">Choose a lift…</option>`];
+  if (st.an) opts.push(`<option value="cur">Open in Analyze${st.savedId ? ' (saved)' : ''}</option>`);
+  Store.lifts.forEach(l => opts.push(`<option value="${esc(l.id)}">${esc(liftLabel(l))}</option>`));
+  for (const k of ['A', 'B']) { const s = $('#cmp' + k); s.innerHTML = opts.join(''); s.value = cmpPick[k]; if (s.value !== cmpPick[k]) s.value = ''; }
+}
+async function loadCmp(k) {
+  const id = cmpPick[k], v = k === 'A' ? vA : vB;
+  cmp[k] = null; v.removeAttribute('src');
+  if (!id) return;
+  let an, url;
+  if (id === 'cur') { if (!st.an) return; an = st.an; url = st.url; }
+  else {
+    const sum = Store.lifts.find(l => l.id === id); if (!sum) return;
+    const d = await Store.loadLift(id); if (!d) return;
+    const frames = d.frames.t.map((t, i) => ({t, x: d.frames.x[i], y: d.frames.y[i], s: d.frames.s[i], cx: d.frames.cx ? d.frames.cx[i] : 0, cy: d.frames.cy ? d.frames.cy[i] : 0}));
+    an = buildAnalysis({frames, camfix: d.camfix, pose: d.pose ? d.pose.map(p => p || null) : null, lift: d.lift, facing: d.facing, clip: d.clip, fps: d.fps, rN: d.rN, vw: d.vw, vh: d.vh, b: d.b});
+    url = await Store.videoUrl(sum);
+  }
+  cmp[k] = {an, url, t0: an.frames[an.b[0]].t};
+  if (url) { await new Promise(res => { v.onloadedmetadata = async () => { try { await v.play(); v.pause(); } catch (e) {} res(); }; v.onerror = () => res(); v.src = url; v.load(); }); }
+}
+async function refreshCompare() {
+  cmpPause();
+  await Promise.all([loadCmp('A'), loadCmp('B')]);
+  cmp.rel = 0; const r = cmpRange(); $('#cScrub').min = r[0]; $('#cScrub').max = r[1]; $('#cScrub').value = 0;
+  drawOverlay(); renderCmpTable(); await cmpSeek(0);
+}
+for (const k of ['A', 'B']) $('#cmp' + k).onchange = e => { cmpPick[k] = e.target.value; refreshCompare(); };
+function cmpRange() { let lo = -0.3, hi = 0.5; for (const k of ['A', 'B']) { const c = cmp[k]; if (!c) continue; const f = c.an.frames; lo = Math.min(lo, (f[0].t - c.t0) / c.an.clip); hi = Math.max(hi, (f[f.length - 1].t - c.t0) / c.an.clip); } return [lo, hi]; }
+function drawOverlay() {
+  const fig = $('#cOvl'), svg = chartSvg(fig), Wd = fig.clientWidth, Ht = fig.clientHeight; if (!Wd) return;
+  const ps = ['A', 'B'].map(k => cmp[k] ? {k, X: cmp[k].an.S.X.map(v => v * 100), Y: cmp[k].an.S.Y.map(v => v * 100), an: cmp[k].an} : null).filter(Boolean);
+  if (!ps.length) { svg.innerHTML = `<text x="${Wd / 2}" y="${Ht / 2}" text-anchor="middle" fill="currentColor" opacity=".55" font-size="14">Pick lifts above to overlay their bar paths</text>`; return; }
+  let x0 = -10, x1 = 10, y0 = -5, y1 = 20;
+  ps.forEach(p => { x0 = Math.min(x0, ...p.X); x1 = Math.max(x1, ...p.X); y0 = Math.min(y0, ...p.Y); y1 = Math.max(y1, ...p.Y); });
+  const M = 34, sc = Math.min((Wd - 2 * M) / (x1 - x0 + 10), (Ht - 2 * M) / (y1 - y0 + 10));
+  const cx = Wd / 2 - (x0 + x1) / 2 * sc, cy = Ht / 2 + (y0 + y1) / 2 * sc, X = v => cx + v * sc, Y = v => cy - v * sc;
+  let h = '';
+  const gs = (x1 - x0) > 60 || (y1 - y0) > 120 ? 20 : 10;
+  for (let v = Math.ceil((x0 - 5) / gs) * gs; v <= x1 + 5; v += gs) h += `<line x1="${X(v)}" x2="${X(v)}" y1="${M / 2}" y2="${Ht - M / 2}" stroke="currentColor" opacity="${v === 0 ? .4 : .1}"/>${Wd > 520 || v % (gs * 2) === 0 ? `<text x="${X(v)}" y="${Ht - 6}" font-size="11" text-anchor="middle" fill="currentColor" opacity=".6">${v}</text>` : ''}`;
+  for (let v = Math.ceil((y0 - 5) / gs) * gs; v <= y1 + 5; v += gs) h += `<line x1="${M / 2}" x2="${Wd - M / 2}" y1="${Y(v)}" y2="${Y(v)}" stroke="currentColor" opacity="${v === 0 ? .4 : .1}"/><text x="4" y="${Y(v) + 4}" font-size="11" fill="currentColor" opacity=".6">${v}</text>`;
+  ps.forEach(p => {
+    const col = p.k === 'A' ? '#e0115f' : '#0aa5c2', b = p.an.b;
+    const d = p.X.map((x, i) => (i ? 'L' : 'M') + X(x).toFixed(1) + ' ' + Y(p.Y[i]).toFixed(1)).join('');
+    h += `<path d="${d}" fill="none" stroke="${col}" stroke-width="3" stroke-linejoin="round"/>`;
+    const key = BP.kind(p.an.lift) === 'oly' ? b[3] : b[1];
+    h += `<circle cx="${X(p.X[key])}" cy="${Y(p.Y[key])}" r="6" fill="${col}" stroke="#fff" stroke-width="2"/>`;
+  });
+  h += `<text x="${Wd - 8}" y="16" text-anchor="end" font-size="12" fill="currentColor" opacity=".7">dot = catch / bottom</text>`;
+  svg.innerHTML = h;
+}
+new ResizeObserver(() => { drawOverlay(); cmpRender(); }).observe($('#cOvl'));
+function renderCmpTable() {
+  const A = cmp.A, B = cmp.B, rows = [];
+  $('#cNote').hidden = !!(A || B);
+  const names = [...new Set([...(A ? A.an.met.map(m => m[0]) : []), ...(B ? B.an.met.map(m => m[0]) : [])])];
+  const get = (c, n) => c ? c.an.met.find(m => m[0] === n) : null;
+  names.forEach(n => {
+    const a = get(A, n), b = get(B, n), u = (a || b)[2];
+    const dlt = a && b ? Math.round((b[1] - a[1]) * 100) / 100 : null;
+    rows.push(`<tr><td>${esc(n)}</td><td class="num">${a ? esc(a[1]) : '–'}</td><td class="num">${b ? esc(b[1]) : '–'}</td><td class="num">${dlt == null ? '–' : esc((dlt > 0 ? '+' : '') + dlt + ' ' + u)}</td></tr>`);
+  });
+  $('#ctable').innerHTML = rows.join('');
+}
+function cmpVidT(k, rel) { const c = cmp[k]; return c.t0 + rel * c.an.clip; }
+function cmpRender() {
+  for (const k of ['A', 'B']) {
+    const cv = $('#st' + k), d = sizeCanvas(cv), ctx = cv.getContext('2d'), c = cmp[k], v = k === 'A' ? vA : vB;
+    ctx.fillStyle = '#000'; ctx.fillRect(0, 0, cv.width, cv.height);
+    if (!c) continue;
+    if (!c.url || !v.videoWidth) { ctx.fillStyle = '#CBD5E1'; ctx.font = `${14 * d}px "Red Hat Text", sans-serif`; ctx.textAlign = 'center'; ctx.fillText('No video saved for this lift', cv.width / 2, cv.height / 2); ctx.textAlign = 'start'; continue; }
+    const R = fitRect(v.videoWidth, v.videoHeight, cv.width, cv.height);
+    drawScene(ctx, v, c.an, R, v.currentTime, {scale: d, path: true, body: true, full: false});
+  }
+  $('#cLab').textContent = (cmp.rel >= 0 ? '+' : '') + fmt(cmp.rel) + ' s from lift-off';
+  $('#cScrub').value = cmp.rel;
+}
+async function cmpSeek(rel) {
+  cmp.rel = rel;
+  await Promise.all(['A', 'B'].map(k => cmp[k] && cmp[k].url ? seek(k === 'A' ? vA : vB, cmpVidT(k, rel)) : null));
+  cmpRender();
+}
+let craf = 0;
+function cmpPlay() {
+  if (!cmp.A && !cmp.B) return;
+  const [lo, hi] = cmpRange(); if (cmp.rel >= hi - 0.02) cmp.rel = lo;
+  cmpSeek(cmp.rel).then(() => {
+    cmp.playing = true; $('#cPlay').textContent = 'Pause';
+    for (const k of ['A', 'B']) { const c = cmp[k], v = k === 'A' ? vA : vB; if (c && c.url) { v.playbackRate = Math.min(16, cmp.speed * c.an.clip); v.play().catch(() => {}); } }
+    const start = performance.now(), r0 = cmp.rel;
+    const tick = () => {
+      if (!cmp.playing) return;
+      cmp.rel = r0 + (performance.now() - start) / 1000 * cmp.speed;
+      for (const k of ['A', 'B']) { const c = cmp[k], v = k === 'A' ? vA : vB; if (!c || !c.url) continue; const want = cmpVidT(k, cmp.rel); if (want >= v.duration - 0.03) v.pause(); else if (Math.abs(v.currentTime - want) > 0.08) v.currentTime = want; }
+      if (cmp.rel >= hi) { cmpPause(); return; }
+      cmpRender(); craf = requestAnimationFrame(tick);
+    };
+    craf = requestAnimationFrame(tick);
+  });
+}
+function cmpPause() { cmp.playing = false; cancelAnimationFrame(craf); vA.pause(); vB.pause(); $('#cPlay').textContent = 'Play'; }
+$('#cPlay').onclick = () => cmp.playing ? cmpPause() : cmpPlay();
+$('#cPrev').onclick = () => { cmpPause(); cmpSeek(cmp.rel - 1 / 30); };
+$('#cNext').onclick = () => { cmpPause(); cmpSeek(cmp.rel + 1 / 30); };
+$('#cScrub').oninput = e => { cmpPause(); cmpSeek(+e.target.value); };
+$('#cSpeedSeg').onclick = e => { const b = e.target.closest('button'); if (!b) return; cmp.speed = +b.dataset.s; setSeg($('#cSpeedSeg'), 's', b.dataset.s); if (cmp.playing) { cmpPause(); cmpPlay(); } };
+
+/* ---------- views ---------- */
+function switchView(v) {
+  $$('.tabs button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.v === v)));
+  $$('.view').forEach(s => s.classList.toggle('on', s.id === 'v-' + v));
+  if (v !== 'analyze') pause();
+  if (v !== 'compare') cmpPause();
+  if (v === 'compare') { renderCmpSelects(); refreshCompare(); }
+  if (v === 'analyze') setTimeout(render, 30);
+}
+$('.tabs').onclick = e => { const b = e.target.closest('button'); if (b) switchView(b.dataset.v); };
+$('#facing').onclick = e => { const b = e.target.closest('button'); if (!b) return; setSeg($('#facing'), 'f', b.dataset.f); };
+
+/* ---------- start ---------- */
+if (prefs.cfg) { const c = prefs.cfg; $('#selLift').value = c.lift || 'snatch'; setSeg($('#facing'), 'f', c.facing || 1); $('#selClip').value = String(c.clip || 1); $('#chkPose').checked = c.pose !== false; $('#chkCam').checked = c.camfix !== false; }
+renderAthSelect(); updateSteps(); buildTimelines(); render(); renderExportAvail();
+Store.init().catch(() => setPill('bad', 'Saving unavailable here'));
+window.__bp = {st, loadFile, runAnalysis, Store, settings};
+}
+</script>
+<script>
+if ('serviceWorker' in navigator) window.addEventListener('load', () => {
+  navigator.serviceWorker.register('sw.js').then(reg => {
+    reg.addEventListener('updatefound', () => { const w = reg.installing; w && w.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) { const t = document.getElementById('toast'); t.textContent = 'Update ready — close and reopen the app to use it.'; t.classList.add('on'); setTimeout(() => t.classList.remove('on'), 6000); } }); });
+  }).catch(() => {});
+});
+</script>
+</body>
+</html>
