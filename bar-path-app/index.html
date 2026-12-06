@@ -119,6 +119,15 @@ body.fsopen{overflow:hidden}
 .pat li{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:9px 0;border-bottom:1px solid var(--line)}
 .pat .tr{font-variant-numeric:tabular-nums;white-space:nowrap}
 .up{color:var(--ok)}.down{color:var(--alert)}
+.drawbar{display:none}
+.stagewrap.fs .drawbar{display:flex;flex-direction:column;gap:6px;position:absolute;left:calc(10px + env(safe-area-inset-left));top:50%;transform:translateY(-50%);z-index:4;background:rgba(15,23,42,.82);border:1px solid var(--line);border-radius:14px;padding:6px}
+.drawbar button{width:48px;height:48px;min-height:48px;padding:0;display:flex;align-items:center;justify-content:center;background:transparent;border-color:transparent;color:#F8FAFC}
+.drawbar button[aria-pressed=true]{background:#F8FAFC;color:#0F172A}
+.drawbar .swatches{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px 2px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.drawbar .swatches button{width:22px;height:22px;min-height:22px;border-radius:50%;background:var(--c);border:2px solid transparent;margin:auto}
+.drawbar .swatches button[aria-pressed=true]{border-color:#F8FAFC;box-shadow:0 0 0 2px #0F172A inset}
+.stagewrap.fs.drawing canvas{cursor:crosshair}
+@media(max-height:560px){.stagewrap.fs .drawbar{flex-direction:row;flex-wrap:wrap;top:auto;bottom:calc(84px + env(safe-area-inset-bottom));transform:none;max-width:70%}}
 .stagebtn{position:absolute;top:10px;right:10px;min-height:48px;padding:0 20px;font-size:17px;box-shadow:0 4px 18px rgba(0,0,0,.5)}
 .tip{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);background:var(--acc);color:#fff;border-radius:10px;padding:8px 14px;font-weight:600;font-size:15px;pointer-events:none;white-space:nowrap;max-width:94%;overflow:hidden;text-overflow:ellipsis}
 .busy{position:absolute;inset:0;background:rgba(15,23,42,.8);display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:#fff;text-align:center;padding:20px}
@@ -228,6 +237,15 @@ button.danger{color:#fff;background:#7f1d1d;border-color:var(--alert)}
     <div class="tip" id="tip" hidden></div>
     <button class="pri stagebtn" id="stageDone" hidden>Done</button>
     <button class="fsbtn" id="bFull" aria-label="Full screen" title="Full screen" hidden><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+    <div class="drawbar" id="drawbar" aria-label="Drawing tools">
+     <button data-tool="pen" title="Pen" aria-label="Pen"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l4-1L19 8l-3-3L5 16z"/><path d="M14 7l3 3"/></svg></button>
+     <button data-tool="line" title="Line" aria-label="Line"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 19L19 5"/><circle cx="5" cy="19" r="1.6" fill="currentColor"/><circle cx="19" cy="5" r="1.6" fill="currentColor"/></svg></button>
+     <button data-tool="angle" title="Angle" aria-label="Angle"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M20 19H5L15 5"/><path d="M10 19a5 5 0 0 0-1.8-4"/></svg></button>
+     <button data-tool="circle" title="Circle" aria-label="Circle"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="7.5"/></svg></button>
+     <div class="swatches"><button data-col="#ff2d78" style="--c:#ff2d78" aria-label="Pink"></button><button data-col="#facc15" style="--c:#facc15" aria-label="Yellow"></button><button data-col="#22d3ee" style="--c:#22d3ee" aria-label="Cyan"></button><button data-col="#F8FAFC" style="--c:#F8FAFC" aria-label="White"></button></div>
+     <button id="drUndo" title="Undo" aria-label="Undo"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
+     <button id="drClear" title="Clear drawings" aria-label="Clear drawings"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button>
+    </div>
     <div class="fsbar" id="fsbar">
      <button id="fsPrev" aria-label="Previous frame">◀︎ 1</button>
      <button id="fsPlay" class="pri" style="min-width:84px">Play</button>
@@ -642,6 +660,7 @@ function render() {
     ctx.strokeStyle = '#ff4d8d'; ctx.lineWidth = 3 * d; ctx.setLineDash([8 * d, 5 * d]); ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.stroke(); ctx.setLineDash([]);
     ctx.beginPath(); ctx.moveTo(x - 10 * d, y); ctx.lineTo(x + 10 * d, y); ctx.moveTo(x, y - 10 * d); ctx.lineTo(x, y + 10 * d); ctx.stroke();
   }
+  drawShapes(ctx, R, d);
   renderHud(t); renderPlayhead(t);
 }
 function renderHud(t) {
@@ -771,7 +790,7 @@ function seek(v, t) {
 }
 async function loadFile(file) {
   if (!file) return;
-  stopPoseJob();
+  stopPoseJob(); dr.shapes = []; dr.pend = null;
   resetAnalysis(); st.savedId = null;
   if (st.url && st.url.startsWith('blob:')) URL.revokeObjectURL(st.url);
   st.file = file; st.url = URL.createObjectURL(file);
@@ -826,8 +845,116 @@ $('#bTap').onclick = async () => {
   if (st.mode === 'size') { st.mode = 'idle'; tipShow(''); updateSteps(); render(); return; }
   pause(); await seek(V, st.trim[0]); st.mode = 'tap'; tipShow('Tap the centre of the plate'); updateSteps(); render(); showStage();
 };
+/* ---------- drawing on the video (Apple Pencil or finger) ---------- */
+const dr = {shapes: [], tool: null, col: '#ff2d78', cur: null, pend: null, penSeen: false};
+function drawShapes(ctx, R, s) {
+  const P = q => [R.x + q[0] * R.w, R.y + q[1] * R.h];
+  const all = [...dr.shapes, ...(dr.pend && !dr.cur ? [dr.pend] : []), ...(dr.cur ? [dr.cur] : [])];
+  const lab = (txt, x, y, col) => {
+    ctx.font = `600 ${Math.round(15 * s)}px "Red Hat Text", system-ui, sans-serif`; ctx.textBaseline = 'middle';
+    const w = ctx.measureText(txt).width + 14 * s, h = 24 * s;
+    ctx.fillStyle = 'rgba(15,23,42,.85)'; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y - h / 2, w, h, 6 * s) : ctx.rect(x, y - h / 2, w, h); ctx.fill();
+    ctx.fillStyle = col; ctx.fillText(txt, x + 7 * s, y);
+  };
+  const cm = (a, b) => { if (!st.an) return null; const px = Math.hypot((b[0] - a[0]) * st.an.vw, (b[1] - a[1]) * st.an.vh); return px * st.an.S.m * 100; };
+  const vw = st.vw || 1, vh = st.vh || 1;
+  for (const sh of all) {
+    ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    const stroke = (path, w) => { ctx.strokeStyle = 'rgba(0,0,0,.55)'; ctx.lineWidth = (w + 3) * s; path(); ctx.stroke(); ctx.strokeStyle = sh.c; ctx.lineWidth = w * s; path(); ctx.stroke(); };
+    if (sh.t === 'pen' && sh.pts.length > 1) {
+      stroke(() => { ctx.beginPath(); sh.pts.forEach((q, i) => { const [x, y] = P(q); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }); }, 4);
+    } else if (sh.t === 'line' && sh.b) {
+      const [ax, ay] = P(sh.a), [bx, by] = P(sh.b);
+      stroke(() => { ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); }, 4);
+      [[ax, ay], [bx, by]].forEach(([x, y]) => { ctx.fillStyle = sh.c; ctx.beginPath(); ctx.arc(x, y, 5 * s, 0, 7); ctx.fill(); });
+      const dx = (sh.b[0] - sh.a[0]) * vw, dy = (sh.b[1] - sh.a[1]) * vh;
+      const fromV = Math.round(Math.abs(Math.atan2(dx, -dy) * 180 / Math.PI)), v = fromV > 90 ? 180 - fromV : fromV;
+      const len = cm(sh.a, sh.b), txt = (len != null ? `${len.toFixed(1)} cm · ` : '') + `${v}° from vertical`;
+      if (Math.hypot(bx - ax, by - ay) > 20 * s) lab(txt, (ax + bx) / 2 + 10 * s, (ay + by) / 2, sh.c);
+    } else if (sh.t === 'angle' && sh.b) {
+      const [ax, ay] = P(sh.a), [bx, by] = P(sh.b);
+      stroke(() => { ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); if (sh.c2) { const [cx, cy] = P(sh.c2); ctx.lineTo(cx, cy); } }, 4);
+      ctx.fillStyle = sh.c; ctx.beginPath(); ctx.arc(bx, by, 6 * s, 0, 7); ctx.fill();
+      if (sh.c2) {
+        const [cx, cy] = P(sh.c2);
+        const a1 = Math.atan2(ay - by, ax - bx), a2 = Math.atan2(cy - by, cx - bx);
+        let d = a2 - a1; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI;
+        // true angle in video pixels (the stage may be scaled but keeps the aspect)
+        const v1 = [(sh.a[0] - sh.b[0]) * vw, (sh.a[1] - sh.b[1]) * vh], v2 = [(sh.c2[0] - sh.b[0]) * vw, (sh.c2[1] - sh.b[1]) * vh];
+        const deg = Math.round(Math.acos(Math.max(-1, Math.min(1, (v1[0] * v2[0] + v1[1] * v2[1]) / (Math.hypot(...v1) * Math.hypot(...v2) || 1)))) * 180 / Math.PI);
+        const r = Math.min(40 * s, Math.hypot(ax - bx, ay - by) * 0.5, Math.hypot(cx - bx, cy - by) * 0.5);
+        ctx.strokeStyle = sh.c; ctx.lineWidth = 3 * s; ctx.beginPath(); ctx.arc(bx, by, r, a1, a1 + d, d < 0); ctx.stroke();
+        const mid = a1 + d / 2; lab(`${deg}°`, bx + Math.cos(mid) * (r + 12 * s) - (Math.cos(mid) < 0 ? 50 * s : 0), by + Math.sin(mid) * (r + 12 * s), sh.c);
+      }
+    } else if (sh.t === 'circle' && sh.r) {
+      const [ox, oy] = P(sh.o);
+      stroke(() => { ctx.beginPath(); ctx.arc(ox, oy, sh.r * R.w, 0, 7); }, 4);
+    }
+    ctx.restore();
+  }
+}
+function setTool(t) {
+  dr.tool = dr.tool === t ? null : t; dr.pend = null; dr.cur = null;
+  $$('#drawbar [data-tool]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.tool === dr.tool)));
+  W.classList.toggle('drawing', !!dr.tool);
+  if (dr.tool === 'angle') tipShow('Angle: draw the first arm towards the joint, then the second arm');
+  else if (dr.tool) tipShow(''); else tipShow('');
+  render();
+}
+$('#drawbar').addEventListener('click', e => {
+  const t = e.target.closest('[data-tool]'); if (t) { setTool(t.dataset.tool); return; }
+  const c = e.target.closest('[data-col]'); if (c) { dr.col = c.dataset.col; $$('#drawbar [data-col]').forEach(b => b.setAttribute('aria-pressed', String(b === c))); return; }
+});
+$('#drUndo').onclick = () => { if (dr.pend) { dr.pend = null; dr.cur = null; } else dr.shapes.pop(); render(); };
+$('#drClear').onclick = () => { dr.shapes = []; dr.cur = null; dr.pend = null; render(); };
+setTimeout(() => $$('#drawbar [data-col]')[0].setAttribute('aria-pressed', 'true'), 0);
+let drPtr = null;
+const drawable = () => dr.tool && W.classList.contains('fs') && st.mode === 'idle' && st.url;
+C.addEventListener('pointerdown', e => {
+  if (!drawable()) return;
+  if (e.pointerType === 'pen') dr.penSeen = true;
+  else if (e.pointerType === 'touch' && dr.penSeen) return; // Apple Pencil in use: ignore the palm and fingers
+  if (drPtr != null) return;
+  e.preventDefault(); drPtr = e.pointerId; try { C.setPointerCapture(e.pointerId); } catch (er) {}
+  pause();
+  const q = stageNorm(e);
+  if (dr.tool === 'pen') dr.cur = {t: 'pen', pts: [q], c: dr.col};
+  else if (dr.tool === 'line') dr.cur = {t: 'line', a: q, b: q, c: dr.col};
+  else if (dr.tool === 'circle') dr.cur = {t: 'circle', o: q, r: 0, c: dr.col};
+  else if (dr.tool === 'angle') {
+    if (dr.pend) { dr.cur = {...dr.pend, c2: q}; }
+    else dr.cur = {t: 'angle', a: q, b: q, c: dr.col};
+  }
+  render();
+});
+C.addEventListener('pointermove', e => {
+  if (e.pointerId !== drPtr || !dr.cur) return;
+  const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
+  const q = stageNorm(evs.length ? evs[evs.length - 1] : e);
+  if (dr.cur.t === 'pen') { for (const ev of (evs.length ? evs : [e])) dr.cur.pts.push(stageNorm(ev)); }
+  else if (dr.cur.t === 'line') dr.cur.b = q;
+  else if (dr.cur.t === 'circle') dr.cur.r = Math.hypot(q[0] - dr.cur.o[0], (q[1] - dr.cur.o[1]) * st.vh / st.vw);
+  else if (dr.cur.t === 'angle') { if (dr.cur.c2) dr.cur.c2 = q; else dr.cur.b = q; }
+  render();
+});
+const drEnd = e => {
+  if (e.pointerId !== drPtr) return; drPtr = null;
+  const c = dr.cur; dr.cur = null; if (!c) return;
+  const far = (p, q) => Math.hypot((p[0] - q[0]) * st.vw, (p[1] - q[1]) * st.vh) > 8;
+  if (c.t === 'pen' && c.pts.length > 1) dr.shapes.push(c);
+  else if (c.t === 'line' && far(c.a, c.b)) dr.shapes.push(c);
+  else if (c.t === 'circle' && c.r > 0.005) dr.shapes.push(c);
+  else if (c.t === 'angle') {
+    if (!c.c2) { if (far(c.a, c.b)) { dr.pend = c; tipShow('Now draw the second arm from the joint'); } }
+    else { if (far(c.b, c.c2)) { dr.shapes.push(c); dr.pend = null; tipShow(''); } else dr.pend = {...c, c2: undefined}; }
+  }
+  render();
+};
+C.addEventListener('pointerup', drEnd); C.addEventListener('pointercancel', drEnd);
+
 /* ---------- full screen ---------- */
 function setFull(on) {
+  if (!on && dr.tool) setTool(dr.tool);
   W.classList.toggle('fs', on); document.body.classList.toggle('fsopen', on);
   try {
     if (on && document.fullscreenEnabled && !document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {});
@@ -1219,6 +1346,7 @@ function drawExportFrame(ctx, w, h, t, an) {
   ctx.fillStyle = '#000'; ctx.fillRect(0, 0, w, h);
   const s = w / 1000;
   drawScene(ctx, V, an, {x: 0, y: 0, w, h}, t, {scale: Math.max(1, s * 1.4), path: st.layers.path, body: st.layers.body, full: false});
+  drawShapes(ctx, {x: 0, y: 0, w, h}, Math.max(1, s * 1.4));
   const i = idxAt(an, t), L = hudLines(an, i), fs = Math.round(Math.max(16, w / 42));
   ctx.font = `600 ${fs}px "Red Hat Text", system-ui, sans-serif`; ctx.textBaseline = 'top';
   let y = fs * 0.6; const tl = titleLine();
@@ -1251,6 +1379,7 @@ $('#bSnap').onclick = async () => {
   const oy = Math.round((cv.height - h) / 2), t = V.currentTime;
   ctx.save(); ctx.translate(0, oy);
   drawScene(ctx, V, an, {x: 0, y: 0, w, h}, t, {scale: Math.max(1.4, w / 700), path: true, body: st.layers.body, full: true});
+  drawShapes(ctx, {x: 0, y: 0, w, h}, Math.max(1.4, w / 700));
   ctx.restore();
   const x0 = w + 36, f = n => `${n}px "Red Hat Text", system-ui, sans-serif`;
   let y = 60; ctx.fillStyle = '#F8FAFC'; ctx.font = `700 34px "Red Hat Display", system-ui, sans-serif`; ctx.fillText(titleLine() || LIFTN[an.lift], x0, y);
