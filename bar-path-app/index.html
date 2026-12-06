@@ -78,6 +78,32 @@ label{font-size:13px;color:var(--muted);font-weight:500;display:block;margin-bot
 .stagewrap.fs .hud{top:calc(10px + env(safe-area-inset-top));left:calc(10px + env(safe-area-inset-left))}
 .stagewrap.fs .tip{bottom:calc(88px + env(safe-area-inset-bottom))}
 body.fsopen{overflow:hidden}
+.cosum{font-size:20px;font-weight:600;margin:10px 0 0;color:#F8FAFC}
+.coh{font-size:18px;margin:18px 0 8px}
+.posstrip{display:flex;gap:10px;padding-bottom:6px;scroll-snap-type:x mandatory}
+.poscard{flex:none;width:170px;background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden;cursor:pointer;scroll-snap-align:start;color:var(--ink);text-align:left;padding:0;min-height:0;font-weight:400}
+.poscard canvas{display:block;width:170px;height:220px;background:#000}
+.poscard div{padding:8px 10px 10px;font-size:13px;line-height:1.45}
+.poscard b{display:block;font-size:14px;color:#F8FAFC}
+.poscard span{color:var(--muted)}
+.fault{background:var(--panel);border:1px solid var(--line);border-left:6px solid var(--alert);border-radius:12px;padding:14px;margin-bottom:10px}
+.fault.minor{border-left-color:#f59e0b}
+.fault h4{margin:0;font:700 17px "Red Hat Display",system-ui,sans-serif;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.sev{font:600 12px "Red Hat Text",system-ui,sans-serif;border-radius:999px;padding:2px 9px;background:var(--alert);color:#fff}
+.fault.minor .sev{background:#f59e0b;color:#0F172A}
+.fault .meas{margin:6px 0;color:var(--muted);font-size:14px}
+.fault .meas b{color:#F8FAFC;font-variant-numeric:tabular-nums}
+.fault .cue{font-size:16px;font-weight:600;margin:8px 0 4px;color:#F8FAFC}
+.fault .why{font-size:14px;color:var(--muted);margin:0 0 6px}
+.fault ul{margin:4px 0 8px;padding-left:20px}
+.fault li{margin:2px 0}
+.cogood{border-left:6px solid var(--ok)}
+.cogood summary,#coSkipBox summary{cursor:pointer;font-weight:600;min-height:28px}
+#coPassed li::marker{color:var(--ok)}
+.allgood{background:var(--panel);border:1px solid var(--ok);border-radius:12px;padding:16px;color:#F8FAFC;font-weight:600}
+.rulerow{border-top:1px solid var(--line);padding:12px 0}
+.rulerow textarea{width:100%;min-height:64px;border-radius:10px;border:1px solid var(--line);background:var(--field);color:var(--ink);padding:8px;font:15px "Red Hat Text",system-ui,sans-serif}
+.modal .card.wide{width:min(760px,100%);max-height:88dvh;overflow:auto}
 .stagebtn{position:absolute;top:10px;right:10px;min-height:48px;padding:0 20px;font-size:17px;box-shadow:0 4px 18px rgba(0,0,0,.5)}
 .tip{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);background:var(--acc);color:#fff;border-radius:10px;padding:8px 14px;font-weight:600;font-size:15px;pointer-events:none;white-space:nowrap;max-width:94%;overflow:hidden;text-overflow:ellipsis}
 .busy{position:absolute;inset:0;background:rgba(15,23,42,.8);display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:#fff;text-align:center;padding:20px}
@@ -161,6 +187,7 @@ button.danger{color:#fff;background:#7f1d1d;border-color:var(--alert)}
  <h1>Bar <b>Path</b></h1>
  <nav class="tabs" role="tablist">
   <button role="tab" aria-selected="true" data-v="analyze">Analyze</button>
+  <button role="tab" aria-selected="false" data-v="coach">Coaching</button>
   <button role="tab" aria-selected="false" data-v="athletes">Athletes</button>
   <button role="tab" aria-selected="false" data-v="compare">Compare</button>
  </nav>
@@ -249,6 +276,7 @@ button.danger{color:#fff;background:#7f1d1d;border-color:var(--alert)}
    <div class="step" id="s5" hidden>
     <h3>Results <small id="resSub" style="font:500 13px 'Red Hat Text',system-ui,sans-serif;color:var(--muted)"></small></h3>
     <p class="chip" id="poseChip" hidden></p>
+    <button id="bCoachLink" class="ghost" style="width:100%;margin-bottom:8px" hidden></button>
     <ul class="mets" id="mets"></ul>
     <div class="legend" id="legend"></div>
     <p class="warn" id="trkWarn" hidden></p>
@@ -268,6 +296,26 @@ button.danger{color:#fff;background:#7f1d1d;border-color:var(--alert)}
     <div class="card"><div class="chead"><h3>Bar speed</h3><small>vertical, m/s</small></div><div class="fig" id="cSpeed"><svg></svg></div></div>
     <div class="card"><div class="chead"><h3>Joint angles</h3><small id="angSide">knee · hip · elbow, degrees</small></div><div class="fig" id="cAng"><svg></svg></div></div>
    </div>
+</section>
+
+<section class="view" id="v-coach">
+ <div class="card">
+  <div class="chead" style="flex-wrap:wrap"><div><h2 style="font-size:26px">Coaching</h2><small id="coSub" style="color:var(--muted)"></small></div>
+   <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+    <label class="toggle" style="min-height:44px"><input type="checkbox" id="coPower"> Power variant</label>
+    <button id="coCopy">Copy for athlete</button><button id="coSet">Limits &amp; cues</button></div></div>
+  <p class="cosum" id="coSum"></p>
+  <p class="note" id="coNote"></p>
+ </div>
+ <div id="coBody">
+  <h3 class="coh">Key positions</h3>
+  <div class="posstrip scroll" id="coPos"></div>
+  <h3 class="coh" id="coFaultsH">Faults</h3>
+  <div id="coFaults"></div>
+  <details class="card cogood" id="coPassedBox"><summary id="coPassedSum">Checks passed</summary><ul id="coPassed"></ul></details>
+  <details class="card" id="coSkipBox" style="margin-top:10px"><summary id="coSkipSum">Not checked</summary><ul id="coSkipped"></ul></details>
+  <p class="note" style="margin-top:12px">Measured from one side-view camera with body tracking, so expect a few cm / degrees of error. Sideways faults (knees caving in, bar tilting, uneven pull) can't be seen from the side and are not checked. Adjust any limit in “Limits &amp; cues”.</p>
+ </div>
 </section>
 
 <section class="view" id="v-athletes">
@@ -319,6 +367,7 @@ button.danger{color:#fff;background:#7f1d1d;border-color:var(--alert)}
 <div class="toast" id="toast"></div>
 
 <script src="core.js"></script>
+<script src="coach.js"></script>
 <script>
 {
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
@@ -970,7 +1019,7 @@ function stopPoseJob() { if (poseJob) { poseJob.stop = true; poseJob = null; V2.
 function setPoseChip(txt) { const c = $('#poseChip'); if (!c) return; c.hidden = !txt; c.textContent = txt || ''; }
 async function startPoseJob(an) {
   const job = {stop: false}; poseJob = job; const t0 = performance.now();
-  updateSteps(); drawAngles(V.currentTime);
+  updateSteps(); drawAngles(V.currentTime); coachLink(); if ($('#v-coach').classList.contains('on')) renderCoach();
   try {
     setPoseChip('Body tracking: loading…');
     const api = await loadPose(u => setPoseChip(`Body tracking: loading ${Math.round(u * 100)}%`));
@@ -1059,8 +1108,8 @@ function buildAnalysis(d) {
   an.met = BP.metrics(an.S, an.lift, an.b, an.ang);
   return an;
 }
-function recalc() { st.an.met = BP.metrics(st.an.S, st.an.lift, st.an.b, st.an.ang); renderResults(); buildTimelines(); }
-function afterAnalysis() { updateSteps(); renderResults(); buildTimelines(); }
+function recalc() { st.an.met = BP.metrics(st.an.S, st.an.lift, st.an.b, st.an.ang); renderResults(); buildTimelines(); coachLink(); }
+function afterAnalysis() { updateSteps(); renderResults(); buildTimelines(); coachLink(); if ($('#v-coach').classList.contains('on')) renderCoach(); }
 function renderResults() {
   const an = st.an; if (!an) return;
   $('#resSub').textContent = `${LIFTN[an.lift]}${an.clip > 1 ? ' · slow-mo ×' + an.clip : ''}`;
@@ -1430,6 +1479,133 @@ $('#cNext').onclick = () => { cmpPause(); cmpSeek(cmp.rel + 1 / 30); };
 $('#cScrub').oninput = e => { cmpPause(); cmpSeek(+e.target.value); };
 $('#cSpeedSeg').onclick = e => { const b = e.target.closest('button'); if (!b) return; cmp.speed = +b.dataset.s; setSeg($('#cSpeedSeg'), 's', b.dataset.s); if (cmp.playing) { cmpPause(); cmpPlay(); } };
 
+/* ---------- coaching ---------- */
+const coachOver = (() => { try { return JSON.parse(localStorage.getItem('bp-coach') || '{}'); } catch (e) { return {}; } })();
+function saveCoachOver() { try { localStorage.setItem('bp-coach', JSON.stringify(coachOver)); } catch (e) {} }
+let coachRes = null, coachKey = null, thumbJob = 0;
+function coachEval() {
+  const an = st.an;
+  if (!an || !an.pose || !an.pose.some(p => p) || !['snatch', 'clean'].includes(an.lift)) return null;
+  try { return BPC.evaluate(an, coachOver, {power: !!an.power}); } catch (e) { console.error(e); return null; }
+}
+function fmtVal(r) { const v = r.unit === 's' ? r.value.toFixed(2) : r.value; return `${v}${r.unit === '°' ? '°' : ' ' + r.unit}`; }
+function limTxt(r) { return `${r.dir === 'gt' ? 'above' : 'below'} ${r.minor}${r.unit === '°' ? '°' : ' ' + r.unit} = minor, ${r.dir === 'gt' ? 'above' : 'below'} ${r.major}${r.unit === '°' ? '°' : ' ' + r.unit} = major`; }
+function coachLink() {
+  const b = $('#bCoachLink'); if (!b) return;
+  const res = coachEval();
+  if (!st.an || !['snatch', 'clean'].includes(st.an.lift)) { b.hidden = true; return; }
+  b.hidden = false;
+  if (!res) { b.textContent = poseJob ? 'Coaching: waiting for body tracking…' : 'Coaching needs body tracking'; return; }
+  const maj = res.faults.filter(f => f.severity === 'major').length, n = res.faults.length;
+  b.textContent = n ? `Coaching: ${n} fault${n > 1 ? 's' : ''}${maj ? ` (${maj} major)` : ''} — open` : 'Coaching: no faults found — open';
+  b.style.color = n ? (maj ? 'var(--alert)' : '#f59e0b') : 'var(--ok)';
+}
+$('#bCoachLink').onclick = () => switchView('coach');
+function jumpTo(i) { if (!st.an) return; switchView('analyze'); pause(); seek(V, st.an.frames[Math.max(0, Math.min(st.an.frames.length - 1, i))].t).then(render); }
+function renderCoach() {
+  const an = st.an, body = $('#coBody');
+  $('#coPower').checked = !!(an && an.power);
+  const name = an ? [athleteName($('#selAth').value), LIFTN[an.lift], $('#inKg').value ? $('#inKg').value + ' kg' : ''].filter(Boolean).join(' · ') : '';
+  $('#coSub').textContent = name;
+  let msg = null;
+  if (!an) msg = 'Analyze a lift (or open a saved one) to get coaching.';
+  else if (!['snatch', 'clean'].includes(an.lift)) msg = 'Fault checks cover the snatch and the clean for now.';
+  else if (poseJob) msg = 'Body tracking is still running — coaching appears when it finishes.';
+  else if (!an.pose || !an.pose.some(p => p)) msg = 'Coaching needs body tracking. Turn on “Track the body” in step 1 and analyze again, with the whole athlete in frame.';
+  body.hidden = !!msg; $('#coCopy').disabled = !!msg;
+  $('#coSum').textContent = msg || ''; $('#coNote').textContent = '';
+  if (msg) { coachRes = null; return; }
+  const res = coachRes = coachEval();
+  if (!res) { $('#coSum').textContent = 'Could not read the positions in this lift.'; body.hidden = true; return; }
+  const maj = res.faults.filter(f => f.severity === 'major').length, min = res.faults.length - maj;
+  $('#coSum').innerHTML = res.faults.length ? `<span style="color:var(--alert)">${maj} major</span> · <span style="color:#f59e0b">${min} minor</span> · <span style="color:var(--ok)">${res.passed.length} checks passed</span>` : `<span style="color:var(--ok)">No faults found · ${res.passed.length} checks passed</span>`;
+  const tsec = i => fmt((an.frames[i].t - an.frames[0].t) / an.clip) + ' s';
+  // key positions
+  $('#coPos').innerHTML = res.pos.list.map((p, j) => { const q = BPC.snapshot(res.M, p.i), L = [];
+    if (q.torso != null) L.push(`Back ${q.torso}° from vertical`); if (q.knee != null) L.push(`Knee ${q.knee}° · Hip ${q.hip ?? '–'}°`);
+    if (q.shVsBar != null) L.push(`Shoulders ${q.shVsBar >= 0 ? q.shVsBar + ' cm in front of' : -q.shVsBar + ' cm behind'} bar`);
+    return `<button class="poscard" data-i="${p.i}"><canvas id="th${j}" width="340" height="440"></canvas><div><b>${esc(p.name)}</b><span>${tsec(p.i)}</span><br>${L.map(esc).join('<br>')}</div></button>`; }).join('');
+  // faults
+  $('#coFaultsH').hidden = !res.faults.length;
+  $('#coFaults').innerHTML = res.faults.length ? res.faults.map(f => `<article class="fault ${f.severity}">
+     <h4>${esc(f.name)} <span class="sev">${f.severity === 'major' ? 'Major' : 'Minor'}</span> <small style="color:var(--muted);font:500 13px 'Red Hat Text',system-ui">${esc(f.group)}</small></h4>
+     <p class="meas">${esc(f.what)}: <b>${esc(fmtVal(f))}</b> at ${tsec(f.frame)} <span style="opacity:.8">(limit: ${esc(limTxt(f))})</span></p>
+     <p class="cue">“${esc(f.cue)}”</p><p class="why">${esc(f.why)}</p>
+     <ul>${f.drills.map(d => `<li>${esc(d)}</li>`).join('')}</ul>
+     <button data-jump="${f.frame}">Show me this moment</button></article>`).join('')
+    : '<div class="allgood">No faults found in this lift with the current limits. Nice lift — check the key positions above to confirm.</div>';
+  $('#coPassedSum').textContent = `Checks passed (${res.passed.length})`;
+  $('#coPassed').innerHTML = res.passed.map(r => `<li>${esc(r.name)} — ${esc(fmtVal(r))}</li>`).join('');
+  $('#coSkipBox').hidden = !res.skipped.length;
+  $('#coSkipSum').textContent = `Not checked (${res.skipped.length})`;
+  $('#coSkipped').innerHTML = res.skipped.map(r => `<li>${esc(r.name)} — ${esc(r.reason)}</li>`).join('');
+  drawThumbs(res);
+}
+// zoom the key-position pictures onto the athlete and the bar (same zoom for every picture)
+function cropRect(an, cw, ch) {
+  let x0 = 1, y0 = 1, x1 = 0, y1 = 0;
+  const add = (x, y) => { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); };
+  const rx = an.rN, ry = an.rN * an.vw / an.vh;
+  an.frames.forEach((f, i) => { add(f.x - rx, f.y - ry); add(f.x + rx, f.y + ry); const p = an.pose && an.pose[i]; if (p) for (let j = 0; j < 15; j++) if (p[j * 3 + 2] >= 0.3) add(p[j * 3], p[j * 3 + 1]); });
+  if (x1 <= x0 || y1 <= y0) return fitRect(an.vw, an.vh, cw, ch);
+  const bw = (x1 - x0) * an.vw * 1.15, bh = (y1 - y0) * an.vh * 1.1, k = Math.min(cw / bw, ch / bh);
+  const cx = (x0 + x1) / 2 * an.vw, cy = (y0 + y1) / 2 * an.vh;
+  return {x: cw / 2 - cx * k, y: ch / 2 - cy * k, w: an.vw * k, h: an.vh * k};
+}
+async function drawThumbs(res) {
+  const job = ++thumbJob, an = st.an; if (!st.url) return;
+  try {
+    if (V2.src !== V.src) await new Promise((ok, bad) => { V2.onloadedmetadata = ok; V2.onerror = bad; V2.src = V.src; V2.load(); });
+    for (let j = 0; j < res.pos.list.length; j++) {
+      if (job !== thumbJob || poseJob) return;
+      const p = res.pos.list[j], cv = $('#th' + j); if (!cv) return;
+      await seek(V2, an.frames[p.i].t);
+      const ctx = cv.getContext('2d'); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, cv.width, cv.height);
+      // zoom on the athlete: crop around the bar and body
+      const R = cropRect(an, cv.width, cv.height);
+      drawScene(ctx, V2, an, R, an.frames[p.i].t, {scale: 1.1, path: true, body: true, full: false});
+    }
+  } catch (e) {}
+}
+$('#coPos').onclick = e => { const b = e.target.closest('.poscard'); if (b) jumpTo(+b.dataset.i); };
+$('#coFaults').onclick = e => { const b = e.target.closest('[data-jump]'); if (b) jumpTo(+b.dataset.jump); };
+$('#coPower').onchange = e => { if (st.an) { st.an.power = e.target.checked; renderCoach(); coachLink(); } };
+$('#coCopy').onclick = async () => {
+  const res = coachRes || coachEval(); if (!res) return;
+  const an = st.an, head = [athleteName($('#selAth').value), LIFTN[an.lift], $('#inKg').value ? $('#inKg').value + ' kg' : '', todayStr()].filter(Boolean).join(' – ');
+  const lines = [head, ''];
+  if (!res.faults.length) lines.push('Great lift — no faults found. Keep it up!');
+  res.faults.forEach((f, k) => { lines.push(`${k + 1}. ${f.name}`, `   Cue: ${f.cue}`, `   Drills: ${f.drills.join('; ')}`, ''); });
+  const text = lines.join('\n');
+  try { await navigator.clipboard.writeText(text); toast('Copied — paste it in a message to the athlete.', 3200, 'ok'); }
+  catch (e) { await modal('Copy this text', `<textarea style="width:100%;min-height:240px;border-radius:10px;background:var(--field);color:var(--ink);border:1px solid var(--line);padding:8px">${esc(text)}</textarea>`, 'Done', ''); }
+};
+$('#coSet').onclick = async () => {
+  const card = $('#modal .card'); card.classList.add('wide');
+  const rows = BPC.RULES.map(r => { const o = {...r, ...(coachOver[r.id] || {})}; const dr = (coachOver[r.id] && coachOver[r.id].drills) || r.drills;
+    return `<div class="rulerow" data-id="${r.id}"><label class="toggle" style="font-weight:600"><input type="checkbox" class="en" ${o.enabled === false ? '' : 'checked'}> ${esc(r.name)} <small style="color:var(--muted);font-weight:400">(${esc(r.lifts.join(', '))})</small></label>
+      <p class="note" style="margin:0 0 6px">${esc(r.what)} — fault when ${r.dir === 'gt' ? 'above' : 'below'} the limit (${esc(r.unit)})</p>
+      <div class="grid2"><div class="fld"><label>Minor limit</label><input type="number" step="any" class="mi" value="${esc(o.minor)}"></div><div class="fld"><label>Major limit</label><input type="number" step="any" class="ma" value="${esc(o.major)}"></div></div>
+      <div class="fld"><label>Cue</label><textarea class="cu">${esc(o.cue)}</textarea></div>
+      <div class="fld"><label>Drills (one per line)</label><textarea class="dr">${esc(dr.join('\n'))}</textarea></div></div>`; }).join('');
+  const ok = await modal('Limits & cues', `<p class="note" style="margin-top:0">Changes are saved on this device and apply to every lift.</p><button id="coReset" class="danger" style="margin-bottom:8px">Reset all to defaults</button>${rows}`, 'Save', 'Cancel');
+  card.classList.remove('wide');
+  if (!ok) return;
+  $$('#mBody .rulerow').forEach(row => {
+    const id = row.dataset.id, r = BPC.RULES.find(x => x.id === id), o = {};
+    const en = row.querySelector('.en').checked, mi = parseFloat(row.querySelector('.mi').value), ma = parseFloat(row.querySelector('.ma').value);
+    const cu = row.querySelector('.cu').value.trim(), dr = row.querySelector('.dr').value.split('\n').map(x => x.trim()).filter(Boolean);
+    if (!en) o.enabled = false;
+    if (isFinite(mi) && mi !== r.minor) o.minor = mi;
+    if (isFinite(ma) && ma !== r.major) o.major = ma;
+    if (cu && cu !== r.cue) o.cue = cu;
+    if (dr.length && dr.join('\n') !== r.drills.join('\n')) o.drills = dr;
+    if (Object.keys(o).length) coachOver[id] = o; else delete coachOver[id];
+  });
+  saveCoachOver(); renderCoach(); coachLink(); toast('Limits and cues saved.', 3200, 'ok');
+};
+document.addEventListener('click', e => { if (e.target && e.target.id === 'coReset') { e.preventDefault(); Object.keys(coachOver).forEach(k => delete coachOver[k]); saveCoachOver(); $('#mNo').click(); renderCoach(); coachLink(); toast('Back to the default limits and cues.', 3200, 'ok'); } });
+
 /* ---------- views ---------- */
 function switchView(v) {
   $$('.tabs button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.v === v)));
@@ -1438,6 +1614,7 @@ function switchView(v) {
   if (v !== 'compare') cmpPause();
   if (v === 'compare') { renderCmpSelects(); refreshCompare(); }
   if (v === 'analyze') setTimeout(render, 30);
+  if (v === 'coach') renderCoach();
 }
 $('.tabs').onclick = e => { const b = e.target.closest('button'); if (b) switchView(b.dataset.v); };
 $('#facing').onclick = e => { const b = e.target.closest('button'); if (!b) return; setSeg($('#facing'), 'f', b.dataset.f); };
