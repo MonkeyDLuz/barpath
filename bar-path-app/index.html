@@ -104,6 +104,21 @@ body.fsopen{overflow:hidden}
 .rulerow{border-top:1px solid var(--line);padding:12px 0}
 .rulerow textarea{width:100%;min-height:64px;border-radius:10px;border:1px solid var(--line);background:var(--field);color:var(--ink);padding:8px;font:15px "Red Hat Text",system-ui,sans-serif}
 .modal .card.wide{width:min(760px,100%);max-height:88dvh;overflow:auto}
+.rate{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.ratelab{color:var(--muted);font-size:14px;margin-left:auto}
+.rb{min-height:40px;font-size:14px}
+.rb.on.yes{background:#14532d;border-color:var(--ok);color:#fff}
+.rb.on.no{background:#7f1d1d;border-color:var(--alert);color:#fff}
+.passrow{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:3px 0}
+.recur{margin:8px 0 0;color:#f59e0b;font-weight:600}
+.learn{background:var(--panel);border:1px solid #3b82f6;border-left:6px solid #3b82f6;border-radius:12px;padding:14px;margin-top:12px}
+.learn h4{margin:0 0 4px;font:700 17px "Red Hat Display",system-ui,sans-serif}
+.learn p{margin:4px 0 10px;color:var(--muted);font-size:14px}
+.learn .row{display:flex;gap:8px;flex-wrap:wrap}
+.pat{list-style:none;margin:8px 0 0;padding:0}
+.pat li{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:9px 0;border-bottom:1px solid var(--line)}
+.pat .tr{font-variant-numeric:tabular-nums;white-space:nowrap}
+.up{color:var(--ok)}.down{color:var(--alert)}
 .stagebtn{position:absolute;top:10px;right:10px;min-height:48px;padding:0 20px;font-size:17px;box-shadow:0 4px 18px rgba(0,0,0,.5)}
 .tip{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);background:var(--acc);color:#fff;border-radius:10px;padding:8px 14px;font-weight:600;font-size:15px;pointer-events:none;white-space:nowrap;max-width:94%;overflow:hidden;text-overflow:ellipsis}
 .busy{position:absolute;inset:0;background:rgba(15,23,42,.8);display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:#fff;text-align:center;padding:20px}
@@ -306,11 +321,14 @@ button.danger{color:#fff;background:#7f1d1d;border-color:var(--alert)}
     <button id="coCopy">Copy for athlete</button><button id="coSet">Limits &amp; cues</button></div></div>
   <p class="cosum" id="coSum"></p>
   <p class="note" id="coNote"></p>
+  <p class="recur" id="coRecur" hidden></p>
  </div>
+ <div id="coLearn"></div>
  <div id="coBody">
   <h3 class="coh">Key positions</h3>
   <div class="posstrip scroll" id="coPos"></div>
   <h3 class="coh" id="coFaultsH">Faults</h3>
+  <p class="note" id="coRateNote" style="margin:0 0 8px"></p>
   <div id="coFaults"></div>
   <details class="card cogood" id="coPassedBox"><summary id="coPassedSum">Checks passed</summary><ul id="coPassed"></ul></details>
   <details class="card" id="coSkipBox" style="margin-top:10px"><summary id="coSkipSum">Not checked</summary><ul id="coSkipped"></ul></details>
@@ -333,6 +351,7 @@ button.danger{color:#fff;background:#7f1d1d;border-color:var(--alert)}
   <div class="card">
    <div class="chead"><h2 style="font-size:24px" id="aTitle">Lift history</h2>
     <div style="display:flex;gap:8px"><button id="bRenAth" hidden>Rename</button><button id="bDelAth" class="danger" hidden>Delete athlete</button></div></div>
+   <div id="patBox" hidden style="margin-bottom:14px"><h3 style="font-size:17px">Patterns <small style="font:500 13px 'Red Hat Text',system-ui;color:var(--muted)" id="patSub"></small></h3><ul class="pat" id="patList"></ul></div>
    <div class="scroll"><table><thead><tr><th>Date</th><th>Lift</th><th class="num">kg</th><th class="num">Peak speed</th><th class="num">Height / ROM</th><th></th></tr></thead><tbody id="ltable"></tbody></table></div>
    <p class="note" id="lEmpty">Pick an athlete to see their saved lifts.</p>
   </div>
@@ -463,6 +482,12 @@ const Store = {
     else { await this.tx('liftdata', 'readwrite', s => s.put(data, id)); await this.tx('lifts', 'readwrite', s => s.put(sum, id)); this.lifts.push({id, ...sum}); this.changed(); }
     return id;
   },
+  async updateLift(id, patch) {
+    const cur = this.lifts.find(l => l.id === id); if (!cur) return;
+    if (this.mode === 'cloud') { const {id: _, ...d} = {...cur, ...patch}; await this.L.doc(id).set(d); return; } // whole doc, so removed ratings really go
+    const {id: _, ...d} = {...cur, ...patch};
+    await this.tx('lifts', 'readwrite', s => s.put(d, id)); Object.assign(cur, patch); this.changed();
+  },
   async loadLift(id) {
     if (this.mode === 'cloud') { const s = await this.D.doc(id).get(); return s.exists ? s.data() : null; }
     return await this.tx('liftdata', 'readonly', s => s.get(id));
@@ -473,6 +498,7 @@ const Store = {
     const b = await this.tx('videos', 'readonly', s => s.get(sum.videoId)); return b ? URL.createObjectURL(b) : null;
   },
   async deleteLift(id) {
+    try { valCache.delete(id); } catch (e) {}
     const sum = this.lifts.find(l => l.id === id);
     if (this.mode === 'cloud') {
       await this.L.doc(id).delete(); await this.D.doc(id).delete();
@@ -1068,7 +1094,7 @@ async function startPoseJob(an) {
     }
     if (job.stop || st.an !== an) return;
     const keepB = an.bEdited ? an.b : null;
-    const next = buildAnalysis({...an, pose: poses.map(p => p || null), poseRaw: poses.map(p => p || null), b: keepB}); next.bEdited = an.bEdited;
+    const next = buildAnalysis({...an, pose: poses.map(p => p || null), poseRaw: poses.map(p => p || null), b: keepB}); next.bEdited = an.bEdited; next.fb = an.fb; next.power = an.power; next.sent = an.sent;
     st.an = next; poseJob = null; setPoseChip(null);
     afterAnalysis(); render();
     toast(`Body tracking done (${((performance.now() - t0) / 1000).toFixed(1)} s).`, 3200, 'ok');
@@ -1267,7 +1293,7 @@ $('#bSave').onclick = async () => {
     const frames = {t: an.frames.map(f => +(f.t - offset).toFixed(4)), x: an.frames.map(f => +f.x.toFixed(5)), y: an.frames.map(f => +f.y.toFixed(5)), s: an.frames.map(f => f.s), cx: an.frames.map(f => f.cx || 0), cy: an.frames.map(f => f.cy || 0)};
     const data = {v: 1, camfix: an.camfix !== false, lift: an.lift, facing: an.facing, clip: an.clip, fps: an.fps, rN: an.rN, vw: an.vw, vh: an.vh, b: an.b, frames, pose: an.poseRaw ? an.poseRaw.map(p => p || 0) : null};
     const key = an.met.slice(0, 3).map(m => ({n: m[0], v: m[1], u: m[2]}));
-    const sum = {athleteId, lift: an.lift, kg, date, note, key, clip: an.clip};
+    const sum = {athleteId, lift: an.lift, kg, date, note, key, clip: an.clip, co: {fb: an.fb || {}, power: !!an.power, sent: an.sent || null}};
     if (JSON.stringify(data).length > 240000) { data.pose = null; toast('Long clip: body data not stored, bar path kept.'); }
     st.savedId = await Store.saveLift(sum, data, video);
     setBusy(false); render(); toast('Lift saved to ' + athleteName(athleteId) + '.', 3200, 'ok');
@@ -1296,6 +1322,7 @@ async function openSaved(id) {
     else { st.url = null; st.dur = 0; }
     st.an = buildAnalysis({frames, camfix: d.camfix, pose: d.pose ? d.pose.map(p => p || null) : null, lift: d.lift, facing: d.facing, clip: d.clip, fps: d.fps, rN: d.rN, vw: d.vw, vh: d.vh, b: d.b});
     st.trim = [frames[0].t, frames[frames.length - 1].t]; st.plate = {x: frames[0].x, y: frames[0].y, r: d.rN}; st.mode = 'idle'; st.savedId = id;
+    st.an.fb = {...((sum.co && sum.co.fb) || {})}; st.an.power = !!(sum.co && sum.co.power); st.an.sent = (sum.co && sum.co.sent) || null;
     $('#selLift').value = d.lift; setSeg($('#facing'), 'f', d.facing); $('#selClip').value = String(d.clip);
     $('#selAth').value = sum.athleteId; $('#inKg').value = sum.kg ?? '';
     setBusy(false); afterAnalysis();
@@ -1314,6 +1341,7 @@ function renderAthSelect() {
 function keyStr(l, names) { const k = (l.key || []).find(x => names.includes(x.n)); return k ? `${k.v} ${k.u}` : '–'; }
 function renderAthletes() {
   renderAthSelect();
+  setTimeout(renderPatterns, 0);
   $('#bkBox').hidden = Store.mode !== 'local';
   if (!Store.athletes.some(a => a.id === curAth)) curAth = Store.athletes[0] ? Store.athletes[0].id : null;
   $('#aEmpty').hidden = Store.athletes.length > 0;
@@ -1331,7 +1359,7 @@ async function makeBackup() {
   if (!Store.dl) { toast('Saving files is not available here.'); return; }
   const lifts = [];
   for (const l of Store.lifts) { const d = await Store.loadLift(l.id); lifts.push({...l, data: d}); }
-  const json = JSON.stringify({app: 'barpath', v: 1, saved: todayStr(), athletes: Store.athletes, lifts});
+  const json = JSON.stringify({app: 'barpath', v: 1, saved: todayStr(), athletes: Store.athletes, lifts, coach: coachOver});
   try { await Store.dl.save({filename: `barpath-backup-${todayStr()}.json`, data: new Blob([json], {type: 'application/json'})}); toast('Backup saved.', 3200, 'ok'); }
   catch (e) { if (!e || e.code !== 'declined') toast('Could not save the backup.'); }
 }
@@ -1341,6 +1369,7 @@ async function restoreBackup(file) {
     if (!await modal('Restore backup?', `<p>${esc(b.athletes.length)} athletes and ${esc(b.lifts.length)} lifts from ${esc(b.saved)} will be added. Lifts already on this iPad are kept.</p>`, 'Restore')) return;
     for (const a of b.athletes) { const {id, ...d} = a; await Store.tx('athletes', 'readwrite', st2 => st2.put(d, id)); }
     for (const l of b.lifts) { const {id, data, ...sum} = l; if (data) await Store.tx('liftdata', 'readwrite', st2 => st2.put(data, id)); if (!Store.lifts.some(x => x.id === id)) sum.videoId = sum.videoId && (await Store.tx('videos', 'readonly', st2 => st2.get(sum.videoId))) ? sum.videoId : null; await Store.tx('lifts', 'readwrite', st2 => st2.put(sum, id)); }
+    if (b.coach && typeof b.coach === 'object') { for (const k in b.coach) if (!(k in coachOver)) coachOver[k] = b.coach[k]; saveCoachOver(); }
     Store.athletes = await Store.all('athletes'); Store.lifts = await Store.all('lifts'); Store.changed();
     toast('Backup restored.', 3200, 'ok');
   } catch (e) { toast('Could not restore: ' + e.message); }
@@ -1486,7 +1515,15 @@ let coachRes = null, coachKey = null, thumbJob = 0;
 function coachEval() {
   const an = st.an;
   if (!an || !an.pose || !an.pose.some(p => p) || !['snatch', 'clean'].includes(an.lift)) return null;
-  try { return BPC.evaluate(an, coachOver, {power: !!an.power}); } catch (e) { console.error(e); return null; }
+  try { return BPC.evaluate(an, overFor(curAthleteId()), {power: !!an.power}); } catch (e) { console.error(e); return null; }
+}
+function curAthleteId() { const sum = st.savedId && Store.lifts.find(l => l.id === st.savedId); return sum ? sum.athleteId : ($('#selAth').value || null); }
+// global limits, with this athlete's own learned limits on top
+function overFor(aid) {
+  const o = {}; for (const k in coachOver) if (k[0] !== '_') o[k] = {...coachOver[k]};
+  const a = aid && coachOver._ath && coachOver._ath[aid];
+  if (a) for (const k in a) o[k] = {...(o[k] || {}), ...a[k], _ath: true};
+  return o;
 }
 function fmtVal(r) { const v = r.unit === 's' ? r.value.toFixed(2) : r.value; return `${v}${r.unit === '°' ? '°' : ' ' + r.unit}`; }
 function limTxt(r) { return `${r.dir === 'gt' ? 'above' : 'below'} ${r.minor}${r.unit === '°' ? '°' : ' ' + r.unit} = minor, ${r.dir === 'gt' ? 'above' : 'below'} ${r.major}${r.unit === '°' ? '°' : ' ' + r.unit} = major`; }
@@ -1529,13 +1566,19 @@ function renderCoach() {
   $('#coFaultsH').hidden = !res.faults.length;
   $('#coFaults').innerHTML = res.faults.length ? res.faults.map(f => `<article class="fault ${f.severity}">
      <h4>${esc(f.name)} <span class="sev">${f.severity === 'major' ? 'Major' : 'Minor'}</span> <small style="color:var(--muted);font:500 13px 'Red Hat Text',system-ui">${esc(f.group)}</small></h4>
-     <p class="meas">${esc(f.what)}: <b>${esc(fmtVal(f))}</b> at ${tsec(f.frame)} <span style="opacity:.8">(limit: ${esc(limTxt(f))})</span></p>
+     <p class="meas">${esc(f.what)}: <b>${esc(fmtVal(f))}</b> at ${tsec(f.frame)} <span style="opacity:.8">(${f._ath ? esc(athleteName(curAthleteId())) + '’s limit' : 'limit'}: ${esc(limTxt(f))})</span></p>
      <p class="cue">“${esc(f.cue)}”</p><p class="why">${esc(f.why)}</p>
      <ul>${f.drills.map(d => `<li>${esc(d)}</li>`).join('')}</ul>
-     <button data-jump="${f.frame}">Show me this moment</button></article>`).join('')
+     <div class="rate"><button data-jump="${f.frame}">Show me this moment</button>
+      <span class="ratelab">Is this right?</span>
+      <button class="rb${fbOf(f.id) === 'right' ? ' on yes' : ''}" data-rate="${f.id}" data-v="right">👍 Yes</button>
+      <button class="rb${fbOf(f.id) === 'wrong' ? ' on no' : ''}" data-rate="${f.id}" data-v="wrong">👎 Not a fault</button></div></article>`).join('')
     : '<div class="allgood">No faults found in this lift with the current limits. Nice lift — check the key positions above to confirm.</div>';
   $('#coPassedSum').textContent = `Checks passed (${res.passed.length})`;
-  $('#coPassed').innerHTML = res.passed.map(r => `<li>${esc(r.name)} — ${esc(fmtVal(r))}</li>`).join('');
+  $('#coPassed').innerHTML = res.passed.map(r => `<li class="passrow"><span>${esc(r.name)} — ${esc(fmtVal(r))}</span> <button class="rb${fbOf(r.id) === 'missed' ? ' on no' : ''}" data-rate="${r.id}" data-v="missed">${fbOf(r.id) === 'missed' ? '✓ Marked as a fault' : 'Actually a fault'}</button></li>`).join('');
+  if (res.passed.some(r => fbOf(r.id) === 'missed')) $('#coPassedBox').open = true;
+  $('#coRateNote').textContent = st.savedId ? 'Your ratings are saved with this lift and teach the app your eye.' : 'Rate the faults, then save the lift (Analyze → Save lift) so the app can learn from your ratings.';
+  renderLearn(); renderRecurring();
   $('#coSkipBox').hidden = !res.skipped.length;
   $('#coSkipSum').textContent = `Not checked (${res.skipped.length})`;
   $('#coSkipped').innerHTML = res.skipped.map(r => `<li>${esc(r.name)} — ${esc(r.reason)}</li>`).join('');
@@ -1569,7 +1612,7 @@ async function drawThumbs(res) {
 }
 $('#coPos').onclick = e => { const b = e.target.closest('.poscard'); if (b) jumpTo(+b.dataset.i); };
 $('#coFaults').onclick = e => { const b = e.target.closest('[data-jump]'); if (b) jumpTo(+b.dataset.jump); };
-$('#coPower').onchange = e => { if (st.an) { st.an.power = e.target.checked; renderCoach(); coachLink(); } };
+$('#coPower').onchange = e => { if (st.an) { st.an.power = e.target.checked; if (st.savedId) { Store.updateLift(st.savedId, {co: {fb: {...(st.an.fb || {})}, power: st.an.power, sent: st.an.sent || null}}).catch(() => {}); valCache.delete(st.savedId); } renderCoach(); coachLink(); } };
 $('#coCopy').onclick = async () => {
   const res = coachRes || coachEval(); if (!res) return;
   const an = st.an, head = [athleteName($('#selAth').value), LIFTN[an.lift], $('#inKg').value ? $('#inKg').value + ' kg' : '', todayStr()].filter(Boolean).join(' – ');
@@ -1577,6 +1620,8 @@ $('#coCopy').onclick = async () => {
   if (!res.faults.length) lines.push('Great lift — no faults found. Keep it up!');
   res.faults.forEach((f, k) => { lines.push(`${k + 1}. ${f.name}`, `   Cue: ${f.cue}`, `   Drills: ${f.drills.join('; ')}`, ''); });
   const text = lines.join('\n');
+  st.an.sent = todayStr();
+  if (st.savedId) Store.updateLift(st.savedId, {co: {fb: {...(st.an.fb || {})}, power: !!st.an.power, sent: st.an.sent}}).catch(() => {});
   try { await navigator.clipboard.writeText(text); toast('Copied — paste it in a message to the athlete.', 3200, 'ok'); }
   catch (e) { await modal('Copy this text', `<textarea style="width:100%;min-height:240px;border-radius:10px;background:var(--field);color:var(--ink);border:1px solid var(--line);padding:8px">${esc(text)}</textarea>`, 'Done', ''); }
 };
@@ -1588,10 +1633,13 @@ $('#coSet').onclick = async () => {
       <div class="grid2"><div class="fld"><label>Minor limit</label><input type="number" step="any" class="mi" value="${esc(o.minor)}"></div><div class="fld"><label>Major limit</label><input type="number" step="any" class="ma" value="${esc(o.major)}"></div></div>
       <div class="fld"><label>Cue</label><textarea class="cu">${esc(o.cue)}</textarea></div>
       <div class="fld"><label>Drills (one per line)</label><textarea class="dr">${esc(dr.join('\n'))}</textarea></div></div>`; }).join('');
-  const ok = await modal('Limits & cues', `<p class="note" style="margin-top:0">Changes are saved on this device and apply to every lift.</p><button id="coReset" class="danger" style="margin-bottom:8px">Reset all to defaults</button>${rows}`, 'Save', 'Cancel');
+  const athRows = Object.entries(coachOver._ath || {}).flatMap(([aid, m]) => Object.entries(m).map(([rid, v]) => { const r = BPC.RULES.find(x => x.id === rid); return r ? `<label class="toggle"><input type="checkbox" class="athkeep" data-a="${esc(aid)}" data-r="${esc(rid)}" checked> ${esc(athleteName(aid) || 'Unknown athlete')}: ${esc(r.name)} — minor ${esc(v.minor)}, major ${esc(v.major)} ${esc(r.unit)}</label>` : ''; })).join('');
+  const athBlock = athRows ? `<div class="rulerow"><b>Limits learned for single athletes</b><p class="note" style="margin:4px 0">Untick to remove one; that athlete then uses the general limit again.</p>${athRows}</div>` : '';
+  const ok = await modal('Limits & cues', `<p class="note" style="margin-top:0">Changes are saved on this device and apply to every lift.</p><button id="coReset" class="danger" style="margin-bottom:8px">Reset all to defaults</button>${athBlock}${rows}`, 'Save', 'Cancel');
   card.classList.remove('wide');
   if (!ok) return;
-  $$('#mBody .rulerow').forEach(row => {
+  $$('#mBody .athkeep').forEach(c => { if (!c.checked && coachOver._ath && coachOver._ath[c.dataset.a]) { delete coachOver._ath[c.dataset.a][c.dataset.r]; if (!Object.keys(coachOver._ath[c.dataset.a]).length) delete coachOver._ath[c.dataset.a]; } });
+  $$('#mBody .rulerow[data-id]').forEach(row => {
     const id = row.dataset.id, r = BPC.RULES.find(x => x.id === id), o = {};
     const en = row.querySelector('.en').checked, mi = parseFloat(row.querySelector('.mi').value), ma = parseFloat(row.querySelector('.ma').value);
     const cu = row.querySelector('.cu').value.trim(), dr = row.querySelector('.dr').value.split('\n').map(x => x.trim()).filter(Boolean);
@@ -1606,6 +1654,151 @@ $('#coSet').onclick = async () => {
 };
 document.addEventListener('click', e => { if (e.target && e.target.id === 'coReset') { e.preventDefault(); Object.keys(coachOver).forEach(k => delete coachOver[k]); saveCoachOver(); $('#mNo').click(); renderCoach(); coachLink(); toast('Back to the default limits and cues.', 3200, 'ok'); } });
 
+/* ---------- learning from the coach ---------- */
+function fbOf(id) { return st.an && st.an.fb ? st.an.fb[id] : undefined; }
+$('#coBody').addEventListener('click', async e => {
+  const b = e.target.closest('[data-rate]'); if (!b || !st.an) return;
+  const id = b.dataset.rate, v = b.dataset.v;
+  st.an.fb = st.an.fb || {};
+  if (st.an.fb[id] === v) delete st.an.fb[id]; else st.an.fb[id] = v;
+  if (st.savedId) { try { await Store.updateLift(st.savedId, {co: {fb: {...st.an.fb}, power: !!st.an.power, sent: st.an.sent || null}}); } catch (er) { toast('Could not save the rating: ' + (er.code || er.message), 4000, 'bad'); } }
+  valCache.delete(st.savedId);
+  renderCoach(); coachLink();
+});
+// values of every rule for a saved lift (cached); limits don't matter here, only the measurements
+const valCache = new Map();
+async function liftValues(sum) {
+  if (valCache.has(sum.id)) return valCache.get(sum.id);
+  let out = null;
+  try {
+    const d = await Store.loadLift(sum.id);
+    if (d && d.pose && ['snatch', 'clean'].includes(d.lift)) {
+      const frames = d.frames.t.map((t, i) => ({t, x: d.frames.x[i], y: d.frames.y[i], s: d.frames.s[i], cx: d.frames.cx ? d.frames.cx[i] : 0, cy: d.frames.cy ? d.frames.cy[i] : 0}));
+      const an = buildAnalysis({frames, camfix: d.camfix, pose: d.pose.map(p => p || null), lift: d.lift, facing: d.facing, clip: d.clip, fps: d.fps, rN: d.rN, vw: d.vw, vh: d.vh, b: d.b});
+      const r = BPC.evaluate(an, {}, {power: !!(sum.co && sum.co.power)});
+      const vals = {}; [...r.faults, ...r.passed].forEach(x => vals[x.id] = x.value);
+      out = {vals, lift: d.lift};
+    }
+  } catch (e) {}
+  valCache.set(sum.id, out); return out;
+}
+const nice = (v, unit) => unit === 's' ? Math.round(v * 20) / 20 : unit === 'cm' ? Math.round(v * 2) / 2 : Math.round(v);
+// pick the limit that best separates "real fault" ratings from "not a fault" ratings
+function bestLimit(rule, pos, neg, current) {
+  const sgn = rule.dir === 'gt' ? 1 : -1, P = pos.map(v => v * sgn), N = neg.map(v => v * sgn), cur = current * sgn;
+  const errs = T => P.filter(v => v <= T).length + N.filter(v => v > T).length;
+  const cands = [...new Set([...P, ...N].sort((a, b) => a - b))];
+  const opts = [cur]; for (let i = 0; i < cands.length; i++) { opts.push(cands[i] + 1e-6); if (i + 1 < cands.length) opts.push((cands[i] + cands[i + 1]) / 2); opts.push(cands[i] - 1e-6); }
+  let best = cur, be = errs(cur);
+  for (const T of opts) { const e = errs(T); if (e < be || (e === be && Math.abs(T - cur) < Math.abs(best - cur))) { best = T; be = e; } }
+  return {limit: best * sgn, errNow: errs(cur), errNew: be};
+}
+async function learnSuggestions(aid) {
+  const lifts = Store.lifts.filter(l => ['snatch', 'clean'].includes(l.lift) && l.co && l.co.fb && Object.keys(l.co.fb).length);
+  const out = [];
+  for (const scope of [aid || null, null]) {
+    const pool = scope ? lifts.filter(l => l.athleteId === scope) : lifts;
+    if (!scope && new Set(pool.map(l => l.athleteId)).size < 2) continue; // a limit for everyone needs ratings from more than one athlete
+    const byRule = {};
+    for (const l of pool) {
+      const v = await liftValues(l); if (!v) continue;
+      for (const [rid, verdict] of Object.entries(l.co.fb)) {
+        if (v.vals[rid] == null) continue;
+        const key = rid; (byRule[key] = byRule[key] || {pos: [], neg: [], lifts: new Set()});
+        (verdict === 'wrong' ? byRule[key].neg : byRule[key].pos).push(v.vals[rid]); byRule[key].lifts.add(l.lift);
+      }
+    }
+    const over = overFor(scope);
+    for (const [rid, d] of Object.entries(byRule)) {
+      if (d.pos.length + d.neg.length < 3) continue;
+      const base = BPC.RULES.find(r => r.id === rid); if (!base) continue;
+      const rule = {...base, ...(over[rid] || {})};
+      const r = bestLimit(rule, d.pos, d.neg, rule.minor);
+      if (r.errNow - r.errNew < 2) continue;
+      // round to a tidy number, in whichever direction keeps the ratings matched
+      const step = rule.unit === 's' ? 0.05 : rule.unit === 'cm' ? 0.5 : 1, sg = rule.dir === 'gt' ? 1 : -1;
+      const errsAt = T => d.pos.filter(v => sg * v <= sg * T).length + d.neg.filter(v => sg * v > sg * T).length;
+      const lo = Math.floor(r.limit / step) * step, hi = Math.ceil(r.limit / step) * step;
+      const newMinor = +(errsAt(lo) <= errsAt(hi) ? lo : hi).toFixed(2); if (newMinor === rule.minor) continue;
+      r.errNew = errsAt(newMinor); if (r.errNow - r.errNew < 2) continue;
+      const newMajor = nice(newMinor + (rule.major - rule.minor), rule.unit);
+      const sig = `${scope || 'all'}|${rid}|${newMinor}`;
+      if (coachOver._dismissed && coachOver._dismissed[sig]) continue;
+      if (out.some(o => o.rid === rid)) continue; // athlete-specific suggestion wins
+      out.push({scope, rid, name: base.name, unit: rule.unit, dir: rule.dir, oldMinor: rule.minor, newMinor, newMajor, pos: d.pos, neg: d.neg, errNow: r.errNow, errNew: r.errNew, sig});
+    }
+  }
+  return out;
+}
+let learnJob = 0;
+async function renderLearn() {
+  const job = ++learnJob, box = $('#coLearn'), aid = curAthleteId();
+  let sug = []; try { sug = await learnSuggestions(aid); } catch (e) {}
+  if (job !== learnJob) return;
+  const u = x => x.unit === '°' ? '°' : ' ' + x.unit, rng = a => { if (!a.length) return ''; const lo = Math.round(Math.min(...a) * 10) / 10, hi = Math.round(Math.max(...a) * 10) / 10; return lo === hi ? `${lo}` : `${lo}–${hi}`; };
+  box.innerHTML = sug.map((x, k) => `<div class="learn"><h4>💡 Learned from your ratings: ${esc(x.name)}${x.scope ? ' — ' + esc(athleteName(x.scope)) : ''}</h4>
+    <p>You rated it ${x.neg.length ? `“not a fault” ${x.neg.length}× (${esc(rng(x.neg))}${esc(u(x))})` : ''}${x.neg.length && x.pos.length ? ' and ' : ''}${x.pos.length ? `a real fault ${x.pos.length}× (${esc(rng(x.pos))}${esc(u(x))})` : ''}.
+    Moving the minor limit from <b>${esc(x.oldMinor)}${esc(u(x))}</b> to <b>${esc(x.newMinor)}${esc(u(x))}</b> would match ${x.pos.length + x.neg.length - x.errNew} of your ${x.pos.length + x.neg.length} ratings (now ${x.pos.length + x.neg.length - x.errNow}).</p>
+    <div class="row">${x.scope ? `<button class="pri" data-learn="${k}" data-how="ath">Apply for ${esc(athleteName(x.scope))}</button>` : ''}<button ${x.scope ? '' : 'class="pri"'} data-learn="${k}" data-how="all">Apply for everyone</button><button class="ghost" data-learn="${k}" data-how="no">Not now</button></div></div>`).join('');
+  box._sug = sug;
+}
+$('#coLearn').onclick = e => {
+  const b = e.target.closest('[data-learn]'); if (!b) return;
+  const x = $('#coLearn')._sug[+b.dataset.learn], how = b.dataset.how;
+  if (how === 'no') { (coachOver._dismissed = coachOver._dismissed || {})[x.sig] = true; }
+  else if (how === 'ath') { const a = (coachOver._ath = coachOver._ath || {}); (a[x.scope] = a[x.scope] || {})[x.rid] = {minor: x.newMinor, major: x.newMajor}; }
+  else { coachOver[x.rid] = {...(coachOver[x.rid] || {}), minor: x.newMinor, major: x.newMajor}; }
+  saveCoachOver(); renderCoach(); coachLink();
+  if (how !== 'no') toast('Limit updated — you can see or reset it in Limits & cues.', 3600, 'ok');
+};
+
+/* ---------- athlete patterns ---------- */
+async function athletePatterns(aid) {
+  const lifts = Store.lifts.filter(l => l.athleteId === aid && ['snatch', 'clean'].includes(l.lift)).sort((a, b) => (a.created || 0) - (b.created || 0));
+  const over = overFor(aid), res = [];
+  for (const lift of ['snatch', 'clean']) {
+    const ls = lifts.filter(l => l.lift === lift); if (!ls.length) continue;
+    const rows = [];
+    for (const l of ls) { const v = await liftValues(l); if (v) rows.push({l, v}); }
+    if (!rows.length) continue;
+    for (const base of BPC.rulesFor(lift, over)) {
+      if (base.enabled === false) continue;
+      const hits = rows.map(({l, v}) => {
+        const val = v.vals[base.id]; if (val == null) return null;
+        const fb = l.co && l.co.fb && l.co.fb[base.id];
+        const auto = base.dir === 'gt' ? val > base.minor : val < base.minor;
+        return {val, fault: fb === 'wrong' ? false : fb === 'missed' || fb === 'right' ? true : auto, date: l.date, sent: l.co && l.co.sent};
+      }).filter(Boolean);
+      const n = hits.filter(h => h.fault).length; if (!n) continue;
+      const recent = hits.slice(-8), rn = recent.filter(h => h.fault).length;
+      const half = Math.floor(hits.length / 2), avg = a => a.reduce((q, h) => q + h.val, 0) / a.length;
+      let trend = null;
+      if (hits.length >= 4) { const a = avg(hits.slice(0, half)), b = avg(hits.slice(half)); const better = base.dir === 'gt' ? b < a : b > a; trend = {a: nice(a, base.unit), b: nice(b, base.unit), better, flat: Math.abs(b - a) < Math.abs(base.major - base.minor) * 0.25}; }
+      const sentIdx = hits.map(h => h.sent).lastIndexOf(hits.map(h => h.sent).filter(Boolean).slice(-1)[0]);
+      const since = sentIdx >= 0 && hits[sentIdx].sent ? {date: hits[sentIdx].sent, after: hits.slice(sentIdx + 1)} : null;
+      res.push({lift, name: base.name, unit: base.unit, n, total: hits.length, rn, rt: recent.length, trend, since});
+    }
+  }
+  return res.sort((a, b) => b.rn / b.rt - a.rn / a.rt);
+}
+let patJob = 0;
+async function renderPatterns() {
+  const job = ++patJob, aid = curAth, box = $('#patBox');
+  if (!aid) { box.hidden = true; return; }
+  const pats = await athletePatterns(aid); if (job !== patJob) return;
+  box.hidden = !pats.length;
+  $('#patSub').textContent = pats.length ? 'from saved snatches and cleans, using your ratings' : '';
+  const u = x => x.unit === '°' ? '°' : ' ' + x.unit;
+  $('#patList').innerHTML = pats.map(p => `<li><span><b>${esc(p.name)}</b> <small style="color:var(--muted)">${esc(LIFTN[p.lift])}</small><br><small style="color:var(--muted)">${p.rn} of the last ${p.rt} lifts${p.since ? ` · drills sent ${esc(p.since.date)}: ${p.since.after.filter(h => h.fault).length} of ${p.since.after.length} lifts since` : ''}</small></span>
+    <span class="tr">${p.trend ? (p.trend.flat ? `≈ steady (${esc(p.trend.a)} → ${esc(p.trend.b)}${esc(u(p))})` : `<span class="${p.trend.better ? 'up' : 'down'}">${p.trend.better ? '▲ improving' : '▼ getting worse'}</span> ${esc(p.trend.a)} → ${esc(p.trend.b)}${esc(u(p))}`) : 'needs 4+ lifts for a trend'}</span></li>`).join('');
+}
+async function renderRecurring() {
+  const aid = curAthleteId(), el = $('#coRecur');
+  if (!aid || !st.an) { el.hidden = true; return; }
+  const pats = (await athletePatterns(aid)).filter(p => p.lift === st.an.lift && p.rt >= 3 && p.rn / p.rt >= 0.5);
+  el.hidden = !pats.length;
+  el.textContent = pats.length ? `Recurring for ${athleteName(aid)}: ` + pats.slice(0, 3).map(p => `${p.name.toLowerCase()} (${p.rn} of last ${p.rt})`).join(' · ') : '';
+}
 /* ---------- views ---------- */
 function switchView(v) {
   $$('.tabs button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.v === v)));
