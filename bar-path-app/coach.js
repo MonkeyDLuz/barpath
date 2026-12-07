@@ -197,12 +197,119 @@ const BPC = (() => {
     return {faults, passed, skipped, pos, M};
   }
 
+
+  /* ---------- root causes (Snatch Error Correction Manual, Greg Everett / Catalyst Athletics) ----------
+     Principles from the manual: fix errors in the order they happen and core before peripheral,
+     one or two at a time; later faults often disappear once the earlier cause is fixed.
+     Causes are chosen from what the video measured; wording is ours, exercise names are the manual's. */
+  const CAT = 'Snatch Error Correction Manual (Catalyst Athletics)';
+  // which earlier faults can produce a later one
+  const LINKS = {
+    hips_first: ['shoulders_behind'],
+    drift_first_pull: ['shoulders_behind'],
+    early_arm_bend: ['hips_first', 'drift_first_pull', 'bar_away'],
+    bar_away: ['drift_first_pull', 'hips_first'],
+    incomplete_ext: ['early_arm_bend'],
+    loop: ['bar_away', 'drift_first_pull', 'incomplete_ext', 'early_arm_bend'],
+    jump_forward: ['drift_first_pull', 'hips_first', 'bar_away', 'loop', 'incomplete_ext', 'shoulders_behind'],
+    jump_back: ['loop'],
+    bar_forward_catch: ['loop', 'bar_away', 'jump_forward', 'slow_turnover'],
+    slow_turnover: ['loop', 'bar_away', 'incomplete_ext'],
+    catch_high: ['slow_turnover'],
+    press_out: ['slow_turnover', 'loop'],
+    low_elbows: ['slow_turnover', 'loop']
+  };
+  // per fault: list of causes, each with a test on the measurements / other faults (first match wins)
+  const CAUSES = {
+    shoulders_behind: [{name: 'Start position: shoulders behind the bar', why: 'The bar swings back into the shins and the hips sit too low to keep the back angle.',
+      drills: ['Halting snatch deadlift', 'Segment snatch deadlift (pause just off the floor and at the knee)', 'Floating snatch deadlift'], cues: ['Shoulders over the bar', 'Stay over it']}],
+    hips_first: [
+      {name: 'Rushing off the floor', test: x => true, why: 'The lift starts too fast to hold the back angle, so the hips take over from the legs.',
+       drills: ['Slow-pull snatch', 'Segment snatch pull (pause at the knee)', 'Snatch lift-off + snatch'], cues: ['Squeeze it off the floor', 'Chest up off the floor']},
+      {name: 'If it only happens when heavy: legs weaker than hips', alt: true, why: 'Strengthen knee extension in the first-pull posture.',
+       drills: ['Halting snatch deadlift (pause at the knee or mid-thigh)', 'Snatch pull on riser', 'Pause front squat'], cues: ['Start with the legs']}],
+    drift_first_pull: [{name: 'Weight not shifted back off the floor', why: 'The balance should move from the front of the foot towards mid-foot as the bar leaves the floor; if not, the bar drifts forward.',
+      drills: ['Snatch segment deadlift (pause just off the floor and below the knee)', 'Halting snatch deadlift', 'Slow-pull snatch'], cues: ['Back off the floor', 'Shift back right away']}],
+    early_arm_bend: [
+      {name: 'Forward imbalance in the pull', test: x => x.flag.hips_first || x.flag.drift_first_pull, why: 'When the bar pulls the lifter forward, the arms row it back in to rescue the balance.',
+       drills: ['Snatch segment deadlift + snatch', 'Snatch pull + snatch', 'Snatch from power position'], cues: ['Chest up', 'Stay back in the finish']},
+      {name: 'Under-extension: pulling under too soon', test: x => x.flag.incomplete_ext, why: 'The pull is cut short and turns into an upright row.',
+       drills: ['Snatch deadlift with a hold in the finish position', 'Hang snatch (knee or above)', 'Dip snatch'], cues: ['Open up', 'Hips through the bar']},
+      {name: 'Too far over the bar / second pull too early', test: x => x.v('shVsBar', 'power') > 12, why: 'The bar is low on the thighs when the knees come forward, so the arms lift it to the hips.',
+       drills: ['Halting snatch deadlift (mid-thigh)', 'Segment snatch (pause at mid-thigh)', 'Halting snatch deadlift (mid-thigh) + snatch'], cues: ['Be patient', 'Wait on it']},
+      {name: 'Arms not relaxed (also check grip width and a too-tight grip)', test: x => true, why: 'Train relaxed, passively straight arms and add speed gradually.',
+       drills: ['Hang snatch pull from the knee (slow, then faster)', '1–3 hang snatch pulls + 1 hang snatch', 'Snatch from power position'], cues: ['Tight back, loose arms', 'Relax the arms']}],
+    bar_away: [{name: 'Distance between bar and body before contact', why: 'The further the bar is from the hips before contact, the harder it bounces away at contact.',
+      drills: ['Segment snatch (pause at the knee and mid-thigh)', 'Snatch transition deadlift', 'Halting snatch deadlift + snatch'], cues: ['Keep it close', 'Bring it into your hips']}],
+    incomplete_ext: [
+      {name: 'Not knowing the finish position', test: x => true, why: 'Practise the finish in a controlled way, then carry it into the lift.',
+       drills: ['Snatch deadlift to a held finish position', 'Hang snatch deadlift to finish position + hang snatch', 'Dip snatch'], cues: ['Shoulders behind your hips at the top', 'Open up all the way']},
+      {name: 'If it only happens when heavy: confidence or power', alt: true, why: 'Build an explosive, confident finish.',
+       drills: ['Hang snatch (mid-thigh or higher)', 'Hip snatch', 'Hang power snatch'], cues: ['Attack the finish']}],
+    loop: [
+      {name: 'Excessive hip extension (leaning back)', test: x => x.v('torso', 'ext') < -10, why: 'Driving the hips through past the line of ankle–hip–shoulder pushes the bar forward.',
+       drills: ['Dip snatch', 'Snatch from power position', 'Snatch pull + snatch'], cues: ['Get tall', 'Hips straight up']},
+      {name: 'Incomplete leg drive', test: x => x.v('knee', 'ext') != null && x.v('knee', 'ext') < 168, why: 'Without the legs pushing all the way, the hips slide forward through the bar.',
+       drills: ['Dip snatch', 'Jumping squat', 'Snatch from power position'], cues: ['Keep pushing with the legs', 'Push all the way up']},
+      {name: 'Bar away from the body before contact', test: x => x.flag.bar_away, why: 'A gap before contact makes the bar bounce off the hips.',
+       drills: ['Segment snatch (pause at knee and mid-thigh)', 'Slow-pull snatch', 'Dip snatch + snatch'], cues: ['Keep it close', 'Smooth finish']},
+      {name: 'Stiff arms / third-pull mechanics', test: x => true, why: 'Locked elbows make the bar pivot around the shoulders and swing out; the elbows must lift high and out in the pull under.',
+       drills: ['Snatch high-pull + snatch', 'Muscle snatch', 'Tall snatch'], cues: ['Elbows high and out', 'Bar close']}],
+    jump_forward: [
+      {name: 'Weight not shifted back / start position', test: x => x.flag.drift_first_pull || x.flag.shoulders_behind || x.flag.hips_first, why: 'The forward imbalance starts in the first pull.',
+       drills: ['Snatch segment deadlift (pause just off the floor and at the knee)', 'Halting snatch deadlift + snatch', 'Slow-pull snatch'], cues: ['Back off the floor', 'Bring it back']},
+      {name: 'Bar moving straight up past the knees', test: x => x.flag.bar_away, why: 'The bar stays out in front of the thighs instead of coming back into the hips.',
+       drills: ['Hang snatch (knee or mid-thigh)', 'Snatch deadlift to power position + snatch', 'Segment snatch (pause at knee and mid-thigh)'], cues: ['Bring it in', 'Keep it close past the knees']},
+      {name: 'Bar swinging forward in the second/third pull', test: x => x.flag.loop || x.v('torso', 'ext') < -10, why: 'The bar moving forward pulls the lifter after it.',
+       drills: ['Dip snatch', 'Snatch from power position', 'Snatch high-pull + snatch'], cues: ['Get tall', 'Bar close']},
+      {name: 'Not clear from this lift — non-specific fixes', test: x => true, why: 'A low mat or a tape line in front of the toes, and occasional snatches with no jump, help while the cause is found.',
+       drills: ['Snatch with a thin mat or tape line in front of the toes', 'Snatch with no jump (as a primer, not every session)', 'Halting snatch deadlift + snatch'], cues: ['Balance over the whole foot']}],
+    jump_back: [
+      {name: 'Leaning back at the finish (excessive hip extension)', test: x => x.v('torso', 'ext') < -10, why: 'The shoulders go too far behind the hips while the legs are still vertical.',
+       drills: ['Snatch deadlift with a hold in the extension position', 'Dip snatch', 'Snatch from power position'], cues: ['Finish straight up', 'Get tall']},
+      {name: 'Weight too far back in the pull', test: x => true, why: 'Balance should stay just behind mid-foot; further back sends the whole lift backwards.',
+       drills: ['Segment snatch pull', 'Snatch pull + snatch', 'Halting snatch deadlift'], cues: ['Balance across the whole foot', 'Drive straight up with the legs']}],
+    bar_forward_catch: [{name: 'Bar swinging forward / diving under the bar', why: 'Work back to the earliest error in the lift; then squat straight down under the bar with the elbows high.',
+      drills: ['Tall snatch', 'Snatch balance', 'Snatch high-pull + hang snatch'], cues: ['Squat straight under it', 'Head and chest up']}],
+    slow_turnover: [
+      {name: 'Timing of the third pull', test: x => true, why: 'The turnover should finish as high and as early as possible, not when the athlete reaches the bottom.',
+       drills: ['Tall snatch', 'Power snatch + snatch (finish the turnover at the same height)', 'Dip snatch'], cues: ['Lock it overhead as your feet hit', 'Turn it over as high as possible']},
+      {name: 'Third-pull mechanics', alt: true, why: 'Pull the elbows high and out before turning the bar over.',
+       drills: ['Muscle snatch', 'Snatch high-pull + snatch', 'Snatch long pull'], cues: ['Elbows high before you turn it over']}],
+    press_out: [
+      {name: 'Late or slow turnover', test: x => x.flag.slow_turnover || x.flag.loop, why: 'If the turnover is late, the lockout cannot happen as the feet land.',
+       drills: ['Tall snatch', 'Drop snatch', 'Snatch balance'], cues: ['Punch it up right away', 'Lock it out as your feet hit']},
+      {name: 'Overhead strength or aggression', test: x => true, why: 'More overhead strength and an aggressive, locked position.',
+       drills: ['Overhead squat (hold 2–5 s in the bottom)', 'Snatch push press', 'Heaving snatch balance'], cues: ['Squeeze the elbows locked', 'Push up on the bar']}]
+  };
+  function diagnose(an, res) {
+    if (!res || res.unsupported) return res;
+    const flag = {}; res.faults.forEach(f => flag[f.id] = f);
+    const key = {start: res.pos.lo, power: res.pos.powIdx, ext: res.pos.extIdx, recv: res.pos.recv};
+    const x = {flag, v: (m, at) => { const a = res.M[m]; const i = key[at]; return a && a[i] != null ? a[i] : null; }};
+    // order of occurrence
+    res.faults.sort((a, b) => a.frame - b.frame || (a.severity === 'major' ? -1 : 1));
+    res.faults.forEach(f => {
+      f.from = (LINKS[f.id] || []).filter(id => flag[id] && flag[id].frame <= f.frame).map(id => flag[id].name);
+      if (an.lift === 'snatch' && CAUSES[f.id]) {
+        const list = CAUSES[f.id], main = list.find(c => !c.alt && (!c.test || c.test(x))) || list[0];
+        f.cause = {...main, src: CAT}; f.alt = list.find(c => c.alt && c !== main) || null;
+      }
+    });
+    // focus: up to two faults that are not explained by an earlier one, earliest first (majors win ties)
+    const roots = res.faults.filter(f => !f.from.length);
+    const pick = [...roots].sort((a, b) => a.frame - b.frame).slice(0, 2);
+    res.faults.forEach(f => f.focus = pick.includes(f));
+    res.faults.sort((a, b) => (b.focus - a.focus) || a.frame - b.frame);
+    return res;
+  }
+
   // numbers shown under each key position
   function snapshot(M, i) {
     const g = (a) => a[i] == null ? null : Math.round(a[i]);
     return {torso: g(M.torso), shin: g(M.shin), knee: g(M.knee), hip: g(M.hip), elbow: g(M.elbow), shVsBar: r1(M.shVsBar[i]), barToHip: r1(M.barToHip[i])};
   }
 
-  return {RULES, rulesFor, evaluate, measure, positions, snapshot, liftify, drillsOf, SOURCE: 'Chinese Weightlifting Exercise Guide (344 exercises)'};
+  return {RULES, rulesFor, evaluate, diagnose, CAUSES, measure, positions, snapshot, liftify, drillsOf, SOURCE: 'Chinese Weightlifting Exercise Guide (344 exercises)'};
 })();
 if (typeof module !== 'undefined') module.exports = BPC;

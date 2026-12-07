@@ -105,6 +105,15 @@ body.fsopen{overflow:hidden}
 .rulerow textarea.dr{min-height:100px}
 .rulerow textarea{width:100%;min-height:64px;border-radius:10px;border:1px solid var(--line);background:var(--field);color:var(--ink);padding:8px;font:15px "Red Hat Text",system-ui,sans-serif}
 .modal .card.wide{width:min(760px,100%);max-height:88dvh;overflow:auto}
+.fault.focus{box-shadow:0 0 0 1px #3b82f6 inset}
+.fix1{font:700 12px "Red Hat Text",system-ui,sans-serif;background:#3b82f6;color:#fff;border-radius:999px;padding:2px 9px}
+.from{margin:6px 0;font-size:14px;color:#93c5fd}
+.cause{background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:8px 0}
+.cause p{margin:4px 0;font-size:14px}
+.catx{color:#F8FAFC;font-weight:600}
+.catc{color:#f59e0b;font-style:italic}
+.alt{color:var(--muted)}
+.src{font-weight:500;color:var(--muted);font-size:12px;margin-left:6px;opacity:.85}
 .drh{margin:8px 0 2px;font-size:13px;color:var(--muted);font-weight:600;text-transform:none}
 .drills li{margin:4px 0}
 .drills b{color:#F8FAFC}
@@ -354,7 +363,7 @@ button.danger{color:#fff;background:#7f1d1d;border-color:var(--alert)}
   <div id="coFaults"></div>
   <details class="card cogood" id="coPassedBox"><summary id="coPassedSum">Checks passed</summary><ul id="coPassed"></ul></details>
   <details class="card" id="coSkipBox" style="margin-top:10px"><summary id="coSkipSum">Not checked</summary><ul id="coSkipped"></ul></details>
-  <p class="note" style="margin-top:12px">Measured from one side-view camera with body tracking, so expect a few cm / degrees of error. Sideways faults (knees caving in, bar tilting, uneven pull) can't be seen from the side and are not checked. Adjust any limit in “Limits &amp; cues”. Exercises come from the Chinese Weightlifting Exercise Guide; the # is the exercise number in the guide.</p>
+  <p class="note" style="margin-top:12px">Measured from one side-view camera with body tracking, so expect a few cm / degrees of error. Sideways faults (knees caving in, bar tilting, uneven pull) can't be seen from the side and are not checked. Adjust any limit in “Limits &amp; cues”. Exercises come from the Chinese Weightlifting Exercise Guide (the # is the exercise number there); likely causes, cues and exercises for snatch faults follow Greg Everett’s Snatch Error Correction Manual (Catalyst Athletics).</p>
  </div>
 </section>
 
@@ -1648,7 +1657,7 @@ let coachRes = null, coachKey = null, thumbJob = 0;
 function coachEval() {
   const an = st.an;
   if (!an || !an.pose || !an.pose.some(p => p) || !['snatch', 'clean'].includes(an.lift)) return null;
-  try { return BPC.evaluate(an, overFor(curAthleteId()), {power: !!an.power}); } catch (e) { console.error(e); return null; }
+  try { return BPC.diagnose(an, BPC.evaluate(an, overFor(curAthleteId()), {power: !!an.power})); } catch (e) { console.error(e); return null; }
 }
 function curAthleteId() { const sum = st.savedId && Store.lifts.find(l => l.id === st.savedId); return sum ? sum.athleteId : ($('#selAth').value || null); }
 // global limits, with this athlete's own learned limits on top
@@ -1697,15 +1706,22 @@ function renderCoach() {
     return `<button class="poscard" data-i="${p.i}"><canvas id="th${j}" width="340" height="440"></canvas><div><b>${esc(p.name)}</b><span>${tsec(p.i)}</span><br>${L.map(esc).join('<br>')}</div></button>`; }).join('');
   // faults
   $('#coFaultsH').hidden = !res.faults.length;
-  $('#coFaults').innerHTML = res.faults.length ? res.faults.map(f => `<article class="fault ${f.severity}">
-     <h4>${esc(f.name)} <span class="sev">${f.severity === 'major' ? 'Major' : 'Minor'}</span> <small style="color:var(--muted);font:500 13px 'Red Hat Text',system-ui">${esc(f.group)}</small></h4>
+  const card = f => `<article class="fault ${f.severity}${f.focus ? ' focus' : ''}">
+     <h4>${f.focus ? '<span class="fix1">Fix first</span>' : ''}${esc(f.name)} <span class="sev">${f.severity === 'major' ? 'Major' : 'Minor'}</span> <small style="color:var(--muted);font:500 13px 'Red Hat Text',system-ui">${esc(f.group)}</small></h4>
+     ${f.from && f.from.length ? `<p class="from">Probably follows from: <b>${esc(f.from.join(', '))}</b> — fixing that first may clear this one.</p>` : ''}
      <p class="meas">${esc(f.what)}: <b>${esc(fmtVal(f))}</b> at ${tsec(f.frame)} <span style="opacity:.8">(${f._ath ? esc(athleteName(curAthleteId())) + '’s limit' : 'limit'}: ${esc(limTxt(f))})</span></p>
      <p class="cue">“${esc(f.cue)}”</p><p class="why">${esc(f.why)}</p>
-     <p class="drh">Exercises to fix it</p><ul class="drills">${f.drills.map(d => { const k = d.indexOf(': '); return k > 0 ? `<li><b>${esc(d.slice(0, k))}</b> — ${esc(d.slice(k + 2))}</li>` : `<li>${esc(d)}</li>`; }).join('')}</ul>
+     ${f.cause ? `<div class="cause"><p class="drh">Likely cause <span class="src">Snatch Error Correction Manual</span></p><p><b>${esc(f.cause.name)}</b> — ${esc(f.cause.why)}</p>
+       <p class="catx">${f.cause.drills.map(esc).join(' · ')}</p><p class="catc">${f.cause.cues.map(c => '“' + esc(c) + '”').join('  ')}</p>
+       ${f.alt ? `<p class="alt">${esc(f.alt.name)}: ${f.alt.drills.map(esc).join(' · ')}</p>` : ''}</div>` : ''}
+     <p class="drh">Exercises to fix it <span class="src">Chinese Weightlifting guide</span></p><ul class="drills">${f.drills.map(d => { const k = d.indexOf(': '); return k > 0 ? `<li><b>${esc(d.slice(0, k))}</b> — ${esc(d.slice(k + 2))}</li>` : `<li>${esc(d)}</li>`; }).join('')}</ul>
      <div class="rate"><button data-jump="${f.frame}">Show me this moment</button>
       <span class="ratelab">Is this right?</span>
       <button class="rb${fbOf(f.id) === 'right' ? ' on yes' : ''}" data-rate="${f.id}" data-v="right">👍 Yes</button>
-      <button class="rb${fbOf(f.id) === 'wrong' ? ' on no' : ''}" data-rate="${f.id}" data-v="wrong">👎 Not a fault</button></div></article>`).join('')
+      <button class="rb${fbOf(f.id) === 'wrong' ? ' on no' : ''}" data-rate="${f.id}" data-v="wrong">👎 Not a fault</button></div></article>`;
+  const foc = res.faults.filter(f => f.focus), rest = res.faults.filter(f => !f.focus);
+  $('#coFaults').innerHTML = res.faults.length ? `<p class="note" style="margin:0 0 8px">Work on one or two faults at a time, in the order they happen in the lift — later faults often disappear once the earlier cause is fixed.</p>`
+      + foc.map(card).join('') + (rest.length ? `<h3 class="coh" style="font-size:16px">Also seen${foc.length ? ' — check again after the first fixes' : ''}</h3>` + rest.map(card).join('') : '')
     : '<div class="allgood">No faults found in this lift with the current limits. Nice lift — check the key positions above to confirm.</div>';
   $('#coPassedSum').textContent = `Checks passed (${res.passed.length})`;
   $('#coPassed').innerHTML = res.passed.map(r => `<li class="passrow"><span>${esc(r.name)} — ${esc(fmtVal(r))}</span> <button class="rb${fbOf(r.id) === 'missed' ? ' on no' : ''}" data-rate="${r.id}" data-v="missed">${fbOf(r.id) === 'missed' ? '✓ Marked as a fault' : 'Actually a fault'}</button></li>`).join('');
@@ -1751,7 +1767,7 @@ $('#coCopy').onclick = async () => {
   const an = st.an, head = [athleteName($('#selAth').value), LIFTN[an.lift], $('#inKg').value ? $('#inKg').value + ' kg' : '', todayStr()].filter(Boolean).join(' – ');
   const lines = [head, ''];
   if (!res.faults.length) lines.push('Great lift — no faults found. Keep it up!');
-  res.faults.forEach((f, k) => { lines.push(`${k + 1}. ${f.name}`, `   Cue: ${f.cue}`, `   Drills: ${f.drills.join('; ')}`, ''); });
+  res.faults.forEach((f, k) => { lines.push(`${k + 1}. ${f.name}${f.focus ? ' (work on this first)' : ''}`, `   Cue: ${f.cue}${f.cause ? ' / ' + f.cause.cues.join(' / ') : ''}`, `   Drills: ${(f.cause ? f.cause.drills : []).concat(f.drills.map(d => d.split(': ')[0])).slice(0, 5).join('; ')}`, ''); });
   const text = lines.join('\n');
   st.an.sent = todayStr();
   if (st.savedId) Store.updateLift(st.savedId, {co: {fb: {...(st.an.fb || {})}, power: !!st.an.power, sent: st.an.sent}}).catch(() => {});
