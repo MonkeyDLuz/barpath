@@ -1196,7 +1196,26 @@ $('#cancel').onclick = () => { st.cancel = true; };
 // Bar and camera tracking run on small copies of each frame as it appears. The body tracker gets its own
 // copy and works in parallel; if it falls behind, playback slows down until it keeps up.
 // Frames that slip past are filled in afterwards by seeking to them.
-async function trackRange(t0, t1, start, withPose, poseApi, out, outPose) {
+// snatch / clean: watches the bar while tracking and says when the athlete has stood up and is holding it still
+function recoverWatch(start, clip) {
+  const m = 0.45 / (2 * start.r * st.vw); // metres per video px
+  let peak = -1, tPeak = 0, low = Infinity, tLow = 0;
+  return rows => {
+    const n = rows.length; if (n < 5) return false;
+    const f0 = rows[0].f, H = r => ((f0.y - (f0.cy || 0)) - (r.f.y - (r.f.cy || 0))) * st.vh * m, f = rows[n - 1], h = H(f), t = f.t / clip;
+    if (h > peak) { peak = h; tPeak = t; low = Infinity; }
+    else if (h < low) { low = h; tLow = t; }
+    if (peak < 0.45 || !isFinite(low) || peak - low < 0.02) return false;       // not lifted, or not caught yet
+    const drop = peak - low;
+    if (drop >= 0.15 && h < low + 0.12) return false;                            // squat catch: wait for the stand-up
+    if (t - tLow < 0.4) return false;
+    // still for 0.5 s (real time), near the top
+    let lo = Infinity, hi = -Infinity;
+    for (let i = n - 1; i >= 0 && rows[i].f.t / clip >= t - 0.5; i--) { const v = H(rows[i]); lo = Math.min(lo, v); hi = Math.max(hi, v); }
+    return rows[0].f.t / clip < t - 0.5 && hi - lo < 0.025 && h > 0.6 * peak;
+  };
+}
+async function trackRange(t0, t1, start, withPose, poseApi, out, outPose, stopWhen) {
   // bar tracker canvas sized so the plate is ~48 px across; camera tracker canvas 240 px wide
   const tw = Math.round(Math.min(st.vw, 960, Math.max(160, 48 / (2 * start.r)))), th = Math.round(st.vh * tw / st.vw);
   const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d', {willReadFrequently: true})]; };
@@ -1248,6 +1267,7 @@ async function trackRange(t0, t1, start, withPose, poseApi, out, outPose) {
           if (lastPF != null && pf > lastPF) frameDts.push((t - last) / (pf - lastPF));
           lastPF = pf;
           const skipped = handle(t) || jumped; last = t;
+          if (stopWhen && stopWhen(rows)) { finish(); return; }
           if (skipped) { rate = Math.max(0.1, rate * 0.7); calm = 0; V.playbackRate = rate; }
           else if (++calm > 20 && rate < 1) { rate = Math.min(1, rate * 1.2); calm = 0; V.playbackRate = rate; }
         }
@@ -1305,15 +1325,25 @@ async function runAnalysis() {
   try {
     const frames = [], tStart = performance.now();
     runFlag({job: 'bar', at: Date.now()});
-    await trackRange(st.trim[0], st.trim[1], st.plate, false, null, frames, []);
+    const oly = BP.kind(cfg.lift) === 'oly';
+    await trackRange(st.trim[0], st.trim[1], st.plate, false, null, frames, [], oly ? recoverWatch(st.plate, cfg.clip) : null);
     runFlag(null);
     const secs = (performance.now() - tStart) / 1000;
     const dts = frames.slice(1).map((f, i) => f.t - frames[i].t).sort((a, b) => a - b), fps = Math.round(1 / (dts[dts.length >> 1] || 1 / 30)); // after filling, frames are evenly spaced
-    st.an = buildAnalysis({frames, camfix: cfg.camfix, pose: null, lift: cfg.lift, facing: cfg.facing, clip: cfg.clip, fps, rN: st.plate.r, vw: st.vw, vh: st.vh, b: null});
+    const mk = fr => buildAnalysis({frames: fr, camfix: cfg.camfix, pose: null, lift: cfg.lift, facing: cfg.facing, clip: cfg.clip, fps, rN: st.plate.r, vw: st.vw, vh: st.vh, b: null});
+    st.an = mk(frames);
+    // the lift is over at "Recover": drop what was tracked after it (keeps 0.25 s)
+    let cut = false;
+    if (oly) {
+      const end = st.an.frames[st.an.b[st.an.b.length - 1]].t + 0.25 * cfg.clip, keep = frames.filter(f => f.t <= end);
+      if (keep.length >= 10 && keep.length < frames.length - 2) { st.an = mk(keep); cut = true; }
+      if (frames[frames.length - 1].t < st.trim[1] - 0.05 || cut) { st.trim[1] = Math.min(st.trim[1], st.an.frames[st.an.frames.length - 1].t + 0.02); cut = true; }
+    }
     st.savedId = null;
     setBusy(false); afterAnalysis(); await seek(V, st.an.frames[0].t); render();
     window.__bpLastSecs = secs;
-    if (cfg.pose) startPoseJob(st.an); else toast(`Bar path ready in ${secs.toFixed(1)} s.`);
+    if (cut) toast('Tracking stopped after the recover position.', 3200, 'ok');
+    if (cfg.pose) startPoseJob(st.an); else if (!cut) toast(`Bar path ready in ${secs.toFixed(1)} s.`);
   } catch (e) {
     runFlag(null); setBusy(false); render();
     if (e.message !== 'cancelled') toast('Analysis stopped: ' + e.message, 4000, 'bad');
