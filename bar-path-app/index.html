@@ -298,6 +298,7 @@ button.danger{color:#fff;background:#7f1d1d;border-color:var(--alert)}
     <div class="fld"><label>Athlete faces (in the video)</label><div class="seg" id="facing"><button data-f="-1">← Left</button><button data-f="1" aria-pressed="true">Right →</button></div></div>
     <div class="fld"><label for="selClip">Clip speed</label><select id="selClip"><option value="1">Normal</option><option value="4">Slow-mo 120 fps (×4)</option><option value="8">Slow-mo 240 fps (×8)</option></select></div>
     <label class="toggle"><input type="checkbox" id="chkPose" checked> Track the body (stick figure + angles)</label>
+    <div class="fld" style="margin:2px 0 6px 32px"><label for="selPoseModel">Body model</label><select id="selPoseModel"><option value="full">Standard</option><option value="heavy">Precise (slower, extra 28 MB once)</option></select></div>
     <label class="toggle"><input type="checkbox" id="chkCam" checked> Correct for camera movement</label>
    </div>
    <div class="step" id="s2">
@@ -547,14 +548,18 @@ let poseP = null;
 // The model files are binary, so they ship as base64 text and are handed to MediaPipe from memory.
 const RAW = !!document.querySelector('meta[name=bp-raw]'); // installable app: model files served as-is
 const BIN = {}, BINF = ['pose_landmark_full.tflite', 'pose_solution_packed_assets.data', 'pose_web.binarypb'];
-async function loadBins(onp) {
+// files too big for one piece are split in parts: name.b64.part1.txt, part2...
+const BINPARTS = {'pose_landmark_heavy.tflite': 2};
+async function loadBins(onp, names = BINF) {
   let done = 0;
-  await Promise.all(BINF.map(async n => {
+  await Promise.all(names.map(async n => {
     if (BIN[n]) return;
-    const r = await fetch('mp/' + n + '.b64.txt'); if (!r.ok) throw new Error('model file missing');
-    const s = atob((await r.text()).trim()), u = new Uint8Array(s.length);
+    const parts = BINPARTS[n] ? Array.from({length: BINPARTS[n]}, (_, k) => `mp/${n}.b64.part${k + 1}.txt`) : [`mp/${n}.b64.txt`];
+    let txt = '';
+    for (const url of parts) { const r = await fetch(url); if (!r.ok) throw new Error('model file missing'); txt += (await r.text()).trim(); }
+    const s = atob(txt), u = new Uint8Array(s.length);
     for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i);
-    BIN[n] = u.buffer; onp && onp(++done / BINF.length);
+    BIN[n] = u.buffer; onp && onp(++done / names.length);
   }));
   if (!window.__bpPatched) {
     window.__bpPatched = true;
@@ -583,7 +588,10 @@ function loadPose(onp) {
         p.setOptions({modelComplexity: 1, smoothLandmarks: true, enableSegmentation: false, minDetectionConfidence: 0.5, minTrackingConfidence: 0.5});
         let cb = null; p.onResults(r => { const c = cb; cb = null; c && c(r); });
         await p.initialize();
-        res({send: img => new Promise((ok, bad) => { cb = ok; p.send({image: img}).catch(bad); setTimeout(() => { if (cb === ok) { cb = null; ok({}); } }, 8000); }), reset: () => p.reset()});
+        let cur = 1;
+        res({send: img => new Promise((ok, bad) => { cb = ok; p.send({image: img}).catch(bad); setTimeout(() => { if (cb === ok) { cb = null; ok({}); } }, 15000); }), reset: () => p.reset(),
+          // 'full' = standard model, 'heavy' = precise model (bigger, slower)
+          setModel: async m => { const c = m === 'heavy' ? 2 : 1; if (c === cur) return; if (c === 2 && !RAW) await loadBins(null, ['pose_landmark_heavy.tflite']); p.setOptions({modelComplexity: c}); cur = c; }});
       } catch (e) { rej(e); }
     };
     s.onerror = () => rej(new Error('pose script failed'));
@@ -599,7 +607,7 @@ const st = {
   url: null, file: null, vw: 0, vh: 0, dur: 0, trim: [0, 0], plate: null, mode: 'idle', speed: 1,
   layers: {path: true, body: true, full: false}, an: null, cancel: false, savedId: null, fixFrom: null
 };
-const settings = () => ({camfix: $('#chkCam').checked, lift: $('#selLift').value, facing: +($('#facing [aria-pressed=true]') || {}).dataset?.f || 1, clip: +$('#selClip').value, fps: 30, pose: $('#chkPose').checked});
+const settings = () => ({poseModel: $('#selPoseModel').value, camfix: $('#chkCam').checked, lift: $('#selLift').value, facing: +($('#facing [aria-pressed=true]') || {}).dataset?.f || 1, clip: +$('#selClip').value, fps: 30, pose: $('#chkPose').checked});
 
 /* geometry: video rect inside a canvas */
 function fitRect(vw, vh, cw, ch) { const s = Math.min(cw / vw, ch / vh); const w = vw * s, h = vh * s; return {x: (cw - w) / 2, y: (ch - h) / 2, w, h}; }
@@ -1190,15 +1198,27 @@ async function startPoseJob(an) {
     setPoseChip('Body tracking: loading…');
     const api = await loadPose(u => setPoseChip(`Body tracking: loading ${Math.round(u * 100)}%`));
     if (job.stop) return;
+    const model = settings().poseModel;
+    if (model === 'heavy') setPoseChip('Body tracking: loading the precise model…');
+    await api.setModel(model); an.poseModel = model;
+    if (job.stop) return;
     api.reset();
     if (V2.src !== V.src) await new Promise((res, rej) => { V2.onloadedmetadata = res; V2.onerror = () => rej(new Error('video')); V2.src = V.src; V2.load(); });
     const times = an.frames.map(f => f.t), n = times.length, poses = new Array(n).fill(undefined);
-    const pw = Math.min(640, an.vw), pc = document.createElement('canvas'); pc.width = pw; pc.height = Math.round(an.vh * pw / an.vw);
+    // zoom on the athlete: one fixed crop for the whole lift (from the bar path), at the video's own resolution
+    const mx = 2 * an.rN / 0.45, my = mx * an.vw / an.vh; // normalised units per metre
+    const bx = an.frames.map(f => f.x), by = an.frames.map(f => f.y);
+    let x0 = Math.min(...bx) - 0.9 * mx, x1 = Math.max(...bx) + 0.9 * mx, y0 = Math.min(...by) - 0.65 * my, y1 = Math.max(...by) + 0.42 * my;
+    x0 = Math.max(0, x0); y0 = Math.max(0, y0); x1 = Math.min(1, x1); y1 = Math.min(1, y1);
+    if (x1 - x0 < 0.2 || y1 - y0 < 0.2) { x0 = 0; y0 = 0; x1 = 1; y1 = 1; }
+    const cw = (x1 - x0) * an.vw, chh = (y1 - y0) * an.vh, k = Math.min(1, 1280 / Math.max(cw, chh));
+    const pc = document.createElement('canvas'); pc.width = Math.round(cw * k); pc.height = Math.round(chh * k);
     const px = pc.getContext('2d');
-    const poseOf = res => { const lm = res && res.poseLandmarks; return lm ? KEEP.flatMap(i => [+lm[i].x.toFixed(4), +lm[i].y.toFixed(4), +(lm[i].visibility ?? 1).toFixed(2)]) : null; };
+    an.poseCrop = [x0, y0, x1, y1];
+    const poseOf = res => { const lm = res && res.poseLandmarks; return lm ? KEEP.flatMap(i => [+(x0 + lm[i].x * (x1 - x0)).toFixed(4), +(y0 + lm[i].y * (y1 - y0)).toFixed(4), +(lm[i].visibility ?? 1).toFixed(2)]) : null; };
     const nearest = t => { let lo = 0, hi = n - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (times[m] <= t) lo = m; else hi = m; } return Math.abs(times[lo] - t) <= Math.abs(times[hi] - t) ? lo : hi; };
     const half = 0.45 / an.fps;
-    const runOne = async () => { px.drawImage(V2, 0, 0, pc.width, pc.height); try { return poseOf(await api.send(pc)); } catch (e) { return null; } };
+    const runOne = async () => { px.drawImage(V2, x0 * an.vw, y0 * an.vh, cw, chh, 0, 0, pc.width, pc.height); try { return poseOf(await api.send(pc)); } catch (e) { return null; } };
     const doneCount = () => poses.filter(p => p !== undefined).length;
     // pass 1: play through; process a frame whenever the tracker is free, slow down if it falls behind
     await seek(V2, times[0]);
@@ -1962,7 +1982,7 @@ $('.tabs').onclick = e => { const b = e.target.closest('button'); if (b) switchV
 $('#facing').onclick = e => { const b = e.target.closest('button'); if (!b) return; setSeg($('#facing'), 'f', b.dataset.f); };
 
 /* ---------- start ---------- */
-if (prefs.cfg) { const c = prefs.cfg; $('#selLift').value = c.lift || 'snatch'; setSeg($('#facing'), 'f', c.facing || 1); $('#selClip').value = String(c.clip || 1); $('#chkPose').checked = c.pose !== false; $('#chkCam').checked = c.camfix !== false; }
+if (prefs.cfg) { const c = prefs.cfg; $('#selLift').value = c.lift || 'snatch'; setSeg($('#facing'), 'f', c.facing || 1); $('#selClip').value = String(c.clip || 1); $('#chkPose').checked = c.pose !== false; $('#chkCam').checked = c.camfix !== false; if (c.poseModel) $('#selPoseModel').value = c.poseModel; }
 renderAthSelect(); updateSteps(); buildTimelines(); render(); renderExportAvail();
 Store.init().catch(() => setPill('bad', 'Saving unavailable here'));
 window.__bp = {st, loadFile, runAnalysis, Store, settings};

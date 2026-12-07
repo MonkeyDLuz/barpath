@@ -256,12 +256,48 @@ const BP = (() => {
       Vv.push(poses.map(p => p ? p[j * 3 + 2] : 0));
     }
     const fill = a => { let i = 0; while (i < n) { if (a[i] != null) { i++; continue; } let k = i; while (k < n && a[k] == null) k++; if (i > 0 && k < n && k - i <= 8) for (let q = i; q < k; q++) a[q] = a[i - 1] + (a[k] - a[i - 1]) * (q - i + 1) / (k - i + 1); i = k; } return a; };
-    const scale = Math.max(vw, vh);
-    for (let j = 0; j < NJ; j++) {
-      fill(X[j]); fill(Y[j]);
-      // cut-off in Hz; beta scaled to the frame size so fast moves stay sharp
-      X[j] = oneEuro(X[j], ts, 2.0, 0.9 / scale * 400); Y[j] = oneEuro(Y[j], ts, 2.0, 0.9 / scale * 400);
+    const scale = Math.max(vw, vh), cm = plateR * 2 / 45; // px per cm
+    // 1. left/right swaps: from the side the near and far limbs often trade labels for a frame or two
+    const groups = [[['lk', 'rk'], ['la', 'ra'], ['lf', 'rf']], [['le', 're'], ['lw', 'rw']]];
+    const swapPair = (i, pairs) => pairs.forEach(([a, b]) => { const A = PJ[a], B = PJ[b]; [X[A][i], X[B][i]] = [X[B][i], X[A][i]]; [Y[A][i], Y[B][i]] = [Y[B][i], Y[A][i]]; [Vv[A][i], Vv[B][i]] = [Vv[B][i], Vv[A][i]]; });
+    for (const pairs of groups) {
+      const last = {}; // last seen position per joint
+      for (let i = 0; i < n; i++) {
+        let keep = 0, swap = 0, cnt = 0;
+        for (const [a, b] of pairs) {
+          const A = PJ[a], B = PJ[b], la = last[a], lb = last[b];
+          if (X[A][i] == null || X[B][i] == null || !la || !lb) continue;
+          const d = (x, y, p) => Math.hypot(x - p[0], y - p[1]);
+          keep += d(X[A][i], Y[A][i], la) + d(X[B][i], Y[B][i], lb);
+          swap += d(X[A][i], Y[A][i], lb) + d(X[B][i], Y[B][i], la); cnt++;
+        }
+        if (cnt && keep > 6 * cm * cnt && swap < keep * 0.5) swapPair(i, pairs);
+        for (const [a, b] of pairs) for (const k of [a, b]) { const J = PJ[k]; if (X[J][i] != null) last[k] = [X[J][i], Y[J][i]]; }
+      }
     }
+    for (let j = 0; j < NJ; j++) { fill(X[j]); fill(Y[j]); }
+    // 2. feet stay on the floor: while an ankle is down and still, hold ankle and toe where they are
+    for (const sd of ['l', 'r']) {
+      const A = PJ[sd + 'a'], F = PJ[sd + 'f'];
+      const ys = Y[A].slice(0, 10).filter(v => v != null).sort((a, b) => a - b); if (ys.length < 3) continue;
+      const floor = ys[ys.length >> 1];
+      const down = Y[A].map((y, i) => y != null && Math.abs(y - floor) < 3 * cm && (i === 0 || Y[A][i - 1] == null || Math.hypot(X[A][i] - X[A][i - 1], y - Y[A][i - 1]) < 2 * cm));
+      let i = 0;
+      while (i < n) {
+        if (!down[i]) { i++; continue; }
+        let k = i; while (k < n && down[k]) k++;
+        if (k - i >= 4) for (const J of [A, F]) {
+          const med = arr => { const v = arr.slice(i, k).filter(q => q != null).sort((a, b) => a - b); return v.length ? v[v.length >> 1] : null; };
+          const mx = med(X[J]), my = med(Y[J]); if (mx == null) continue;
+          for (let q = i; q < k; q++) { X[J][q] = mx; Y[J][q] = my; if (Vv[J][q] < 0.5) Vv[J][q] = 0.5; }
+        }
+        i = k;
+      }
+    }
+    // 3. smoothing in both directions (the video is recorded, so later frames can help too): no lag
+    const tr = ts.map(t => ts[n - 1] - t).reverse();
+    const twoWay = a => { const f = oneEuro(a, ts, 2.0, 0.9 / scale * 400); return oneEuro(f.slice().reverse(), tr, 2.0, 0.9 / scale * 400).reverse(); };
+    for (let j = 0; j < NJ; j++) { X[j] = twoWay(X[j]); Y[j] = twoWay(Y[j]); }
     const P = (j, i) => X[j][i] == null || Y[j][i] == null ? null : [X[j][i], Y[j][i]];
     // bone lengths: median over frames where both ends are clearly seen
     const len = (a, b) => { const L = []; for (let i = 0; i < n; i++) if (Vv[a][i] > 0.7 && Vv[b][i] > 0.7 && P(a, i) && P(b, i)) L.push(Math.hypot(X[a][i] - X[b][i], Y[a][i] - Y[b][i])); L.sort((p, q) => p - q); return L.length >= 5 ? L[L.length >> 1] : null; };
@@ -275,7 +311,7 @@ const BP = (() => {
     for (const sd of ['l', 'r']) {
       const S = PJ[sd + 's'], E = PJ[sd + 'e'], Wr = PJ[sd + 'w'], H = PJ[sd + 'h'], K = PJ[sd + 'k'], A = PJ[sd + 'a'];
       const lu = len(S, E), lf = len(E, Wr), lt = len(H, K), ls = len(K, A);
-      let eSign = null, kSign = null;
+      let eSign = null, kSign = null, eFlip = 0;
       for (let i = 0; i < n; i++) {
         const o = out[i]; if (!o) continue;
         const set = (j, pt, v) => { o[j * 3] = pt[0] / vw; o[j * 3 + 1] = pt[1] / vh; o[j * 3 + 2] = Math.max(o[j * 3 + 2], v); };
@@ -289,14 +325,18 @@ const BP = (() => {
           else w = [w[0] * 0.5 + pinned[0] * 0.5, w[1] * 0.5 + pinned[1] * 0.5];
           set(Wr, w, 0.8);
           if (lu && lf) {
-            if (e) eSign = side(s, w, e); else if (eSign == null) eSign = -facing;
+            // elbow bend side: follow what was seen, but only flip after 3 frames in a row (no flicker)
+            const seen = e ? side(s, w, e) : null;
+            if (eSign == null) eSign = seen || -facing;
+            else if (seen && seen !== eSign) { if (++eFlip >= 3) { eSign = seen; eFlip = 0; } } else eFlip = 0;
             set(E, ik(s, w, lu, lf, eSign), 0.8);
           }
         }
         // legs: constant thigh and shin
         const h = P(H, i), a = P(A, i), k = P(K, i);
         if (h && a && lt && ls) {
-          if (k && Vv[K][i] > 0.3) kSign = side(h, a, k); else if (kSign == null) kSign = facing;
+          // knees always bend forward (towards where the athlete faces), never backwards
+          const uy = a[1] - h[1]; kSign = -(Math.sign(uy) || 1) * facing;
           set(K, ik(h, a, lt, ls, kSign), 0.8);
         }
       }
