@@ -102,8 +102,12 @@ body.fsopen{overflow:hidden}
 #coPassed li::marker{color:var(--ok)}
 .allgood{background:var(--panel);border:1px solid var(--ok);border-radius:12px;padding:16px;color:#F8FAFC;font-weight:600}
 .rulerow{border-top:1px solid var(--line);padding:12px 0}
+.rulerow textarea.dr{min-height:100px}
 .rulerow textarea{width:100%;min-height:64px;border-radius:10px;border:1px solid var(--line);background:var(--field);color:var(--ink);padding:8px;font:15px "Red Hat Text",system-ui,sans-serif}
 .modal .card.wide{width:min(760px,100%);max-height:88dvh;overflow:auto}
+.drh{margin:8px 0 2px;font-size:13px;color:var(--muted);font-weight:600;text-transform:none}
+.drills li{margin:4px 0}
+.drills b{color:#F8FAFC}
 .rate{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .ratelab{color:var(--muted);font-size:14px;margin-left:auto}
 .rb{min-height:40px;font-size:14px}
@@ -350,7 +354,7 @@ button.danger{color:#fff;background:#7f1d1d;border-color:var(--alert)}
   <div id="coFaults"></div>
   <details class="card cogood" id="coPassedBox"><summary id="coPassedSum">Checks passed</summary><ul id="coPassed"></ul></details>
   <details class="card" id="coSkipBox" style="margin-top:10px"><summary id="coSkipSum">Not checked</summary><ul id="coSkipped"></ul></details>
-  <p class="note" style="margin-top:12px">Measured from one side-view camera with body tracking, so expect a few cm / degrees of error. Sideways faults (knees caving in, bar tilting, uneven pull) can't be seen from the side and are not checked. Adjust any limit in “Limits &amp; cues”.</p>
+  <p class="note" style="margin-top:12px">Measured from one side-view camera with body tracking, so expect a few cm / degrees of error. Sideways faults (knees caving in, bar tilting, uneven pull) can't be seen from the side and are not checked. Adjust any limit in “Limits &amp; cues”. Exercises come from the Chinese Weightlifting Exercise Guide; the # is the exercise number in the guide.</p>
  </div>
 </section>
 
@@ -1697,7 +1701,7 @@ function renderCoach() {
      <h4>${esc(f.name)} <span class="sev">${f.severity === 'major' ? 'Major' : 'Minor'}</span> <small style="color:var(--muted);font:500 13px 'Red Hat Text',system-ui">${esc(f.group)}</small></h4>
      <p class="meas">${esc(f.what)}: <b>${esc(fmtVal(f))}</b> at ${tsec(f.frame)} <span style="opacity:.8">(${f._ath ? esc(athleteName(curAthleteId())) + '’s limit' : 'limit'}: ${esc(limTxt(f))})</span></p>
      <p class="cue">“${esc(f.cue)}”</p><p class="why">${esc(f.why)}</p>
-     <ul>${f.drills.map(d => `<li>${esc(d)}</li>`).join('')}</ul>
+     <p class="drh">Exercises to fix it</p><ul class="drills">${f.drills.map(d => { const k = d.indexOf(': '); return k > 0 ? `<li><b>${esc(d.slice(0, k))}</b> — ${esc(d.slice(k + 2))}</li>` : `<li>${esc(d)}</li>`; }).join('')}</ul>
      <div class="rate"><button data-jump="${f.frame}">Show me this moment</button>
       <span class="ratelab">Is this right?</span>
       <button class="rb${fbOf(f.id) === 'right' ? ' on yes' : ''}" data-rate="${f.id}" data-v="right">👍 Yes</button>
@@ -1756,12 +1760,12 @@ $('#coCopy').onclick = async () => {
 };
 $('#coSet').onclick = async () => {
   const card = $('#modal .card'); card.classList.add('wide');
-  const rows = BPC.RULES.map(r => { const o = {...r, ...(coachOver[r.id] || {})}; const dr = (coachOver[r.id] && coachOver[r.id].drills) || r.drills;
+  const rows = BPC.RULES.map(r => { const o = {...r, ...(coachOver[r.id] || {})}; const drFor = l => (coachOver[r.id] && (coachOver[r.id]['drills_' + l] || coachOver[r.id].drills)) || BPC.drillsOf(r, l);
     return `<div class="rulerow" data-id="${r.id}"><label class="toggle" style="font-weight:600"><input type="checkbox" class="en" ${o.enabled === false ? '' : 'checked'}> ${esc(r.name)} <small style="color:var(--muted);font-weight:400">(${esc(r.lifts.join(', '))})</small></label>
       <p class="note" style="margin:0 0 6px">${esc(r.what)} — fault when ${r.dir === 'gt' ? 'above' : 'below'} the limit (${esc(r.unit)})</p>
       <div class="grid2"><div class="fld"><label>Minor limit</label><input type="number" step="any" class="mi" value="${esc(o.minor)}"></div><div class="fld"><label>Major limit</label><input type="number" step="any" class="ma" value="${esc(o.major)}"></div></div>
       <div class="fld"><label>Cue</label><textarea class="cu">${esc(o.cue)}</textarea></div>
-      <div class="fld"><label>Drills (one per line)</label><textarea class="dr">${esc(dr.join('\n'))}</textarea></div></div>`; }).join('');
+      ${r.lifts.map(l => `<div class="fld"><label>${esc(LIFTN[l])} drills (one per line)</label><textarea class="dr" data-l="${l}">${esc(drFor(l).join('\n'))}</textarea></div>`).join('')}</div>`; }).join('');
   const athRows = Object.entries(coachOver._ath || {}).flatMap(([aid, m]) => Object.entries(m).map(([rid, v]) => { const r = BPC.RULES.find(x => x.id === rid); return r ? `<label class="toggle"><input type="checkbox" class="athkeep" data-a="${esc(aid)}" data-r="${esc(rid)}" checked> ${esc(athleteName(aid) || 'Unknown athlete')}: ${esc(r.name)} — minor ${esc(v.minor)}, major ${esc(v.major)} ${esc(r.unit)}</label>` : ''; })).join('');
   const athBlock = athRows ? `<div class="rulerow"><b>Limits learned for single athletes</b><p class="note" style="margin:4px 0">Untick to remove one; that athlete then uses the general limit again.</p>${athRows}</div>` : '';
   const ok = await modal('Limits & cues', `<p class="note" style="margin-top:0">Changes are saved on this device and apply to every lift.</p><button id="coReset" class="danger" style="margin-bottom:8px">Reset all to defaults</button>${athBlock}${rows}`, 'Save', 'Cancel');
@@ -1771,12 +1775,12 @@ $('#coSet').onclick = async () => {
   $$('#mBody .rulerow[data-id]').forEach(row => {
     const id = row.dataset.id, r = BPC.RULES.find(x => x.id === id), o = {};
     const en = row.querySelector('.en').checked, mi = parseFloat(row.querySelector('.mi').value), ma = parseFloat(row.querySelector('.ma').value);
-    const cu = row.querySelector('.cu').value.trim(), dr = row.querySelector('.dr').value.split('\n').map(x => x.trim()).filter(Boolean);
+    const cu = row.querySelector('.cu').value.trim();
     if (!en) o.enabled = false;
     if (isFinite(mi) && mi !== r.minor) o.minor = mi;
     if (isFinite(ma) && ma !== r.major) o.major = ma;
     if (cu && cu !== r.cue) o.cue = cu;
-    if (dr.length && dr.join('\n') !== r.drills.join('\n')) o.drills = dr;
+    row.querySelectorAll('.dr').forEach(ta => { const l = ta.dataset.l, dr = ta.value.split('\n').map(x => x.trim()).filter(Boolean); if (dr.length && dr.join('\n') !== BPC.drillsOf(r, l).join('\n')) o['drills_' + l] = dr; });
     if (Object.keys(o).length) coachOver[id] = o; else delete coachOver[id];
   });
   saveCoachOver(); renderCoach(); coachLink(); toast('Limits and cues saved.', 3200, 'ok');

@@ -76,72 +76,72 @@ const BPC = (() => {
       what: 'Shoulders vs bar at lift-off (+ = in front)',
       cue: 'Shoulders over or slightly in front of the bar before it leaves the floor.',
       why: 'With the shoulders behind the bar the hips sit too low, so they shoot up first and the bar swings forward.',
-      drills: ['Positional snatch/clean deadlift: set up, hold the start 3 s, lift', 'Pause pull: 2 s pause just off the floor', 'Start-position holds with a dowel against the shins']},
+      drills: {"snatch": ["Power snatch – paused below the knee (#13): 2 s pause to check position and balance off the floor", "Snatch deadlift – pause below knee (#109): builds the position and checks the first pull", "Snatch from risers, no touch (#3): feel the start position and pressure through the feet"], "clean": ["Power clean – paused below the knee (#72): reach the right position before the second pull", "Clean deadlift – pause below knee (#131): position strength and balance check off the floor", "Clean from risers, no touch (#62): feel the tension you should have in the start position"]}},
     {id: 'hips_first', group: 'First pull', name: 'Hips rise before the shoulders', lifts: ['snatch', 'clean'], unit: '°', dir: 'gt', minor: 8, major: 15,
       what: 'Extra forward lean of the back from lift-off to knee pass',
       cue: 'Push the floor away — chest and hips rise together.',
       why: 'When the hips go first the back angle closes, the bar drifts forward and the athlete arrives at the hips without a strong power position.',
-      drills: ['Halting deadlift to the knee (2 s pause, back angle unchanged)', 'Tempo pull: 3 s from floor to knee', 'Segment pull: pause below the knee and above the knee']},
+      drills: {"snatch": ["Snatch deadlift with extension – from risers (#115): leg drive with an upright torso", "Snatch from risers, bar touches (#2): longer pull that makes the legs work longer", "Trap bar deadlift (#154): hips low, chest up, push with the legs not the back"], "clean": ["Clean from blocks – below the knee (#67): keep the hips low when the hips rise too high", "Clean deadlift with extension – from risers (#140): leg drive and glute strength off the floor", "Trap bar deadlift (#154): hips low, chest up, push with the legs not the back"]}},
     {id: 'drift_first_pull', group: 'First pull', name: 'Bar drifts forward off the floor', lifts: ['snatch', 'clean'], unit: 'cm', dir: 'gt', minor: 4, major: 7,
       what: 'How far the bar travels forward before the knees',
       cue: 'Sweep the bar back towards you — knees out of the way, lats on.',
       why: 'A bar that moves forward early pulls the athlete onto the toes and makes the contact and catch drift forward too.',
-      drills: ['Snatch/clean deadlift: "bend the bar" to keep it on the shins', 'Pause at the knee checking the bar is over the midfoot', 'Floor-to-knee pulls filmed from the side']},
+      drills: {"snatch": ["Snatch from blocks – below the knee (#8): drag the bar inside the knee, closes the gap after the first pull", "Snatch deadlift – pause at the knee (#110): stay over the bar with the knees out", "Hang snatch pull – at the knee (#44): stay over the bar and keep it on the body"], "clean": ["Clean from blocks – below the knee (#67): fixes a gap with the bar after the first pull", "Clean deadlift – pause at the knee (#132): stay forward and close, knees out", "Hang clean pull – at the knee (#96): stay over the bar past the knee"]}},
     {id: 'early_arm_bend', group: 'Second pull', name: 'Arms bend before full extension', lifts: ['snatch', 'clean'], unit: '°', dir: 'lt', minor: 160, major: 150,
       what: 'Smallest elbow angle before full extension (180° = straight)',
       cue: 'Long arms — the legs and hips finish the pull, then the arms pull you under.',
       why: 'Bending the arms early cuts the leg drive short and takes power away from the hips.',
-      drills: ['Snatch/clean pull with straight arms', 'Hang snatch/clean from the power position, arms loose like ropes', 'Jump shrug']},
+      drills: {"snatch": ["Snatch pull from blocks – above the knee (#48): wait for hip contact before extending", "Snatch deadlift with extension – from floor (#116): legs first, then traps and arms", "Hang snatch – below the knee with straps (#4): straps keep the arms long"], "clean": ["Clean pull from blocks – above the knee (#100): wait for hip contact before extending", "Clean deadlift with extension – from floor (#137): timing of legs first, then arms", "Sumo clean deadlift with extension (#150): narrow grip makes early arm bend hard"]}},
     {id: 'bar_away', group: 'Second pull', name: 'Bar away from the hips at contact', lifts: ['snatch', 'clean'], unit: 'cm', dir: 'gt', minor: 20, major: 26,
       what: 'Bar in front of the hip joint at the power position',
       cue: 'Keep the bar close — brush the hips (snatch) or upper thighs (clean).',
       why: 'If the bar is far from the hips, hip extension pushes it forward instead of up.',
-      drills: ['Hang snatch/clean from mid-thigh, focus on contact', 'Snatch/clean pull with a pause at the power position', 'Dip snatch/clean (dip and drive)']},
+      drills: {"snatch": ["Hang snatch – above the knee (#6): corrects pulling away from the bar early", "Snatch deadlift with extension – pause above knee (#119): stay forward and close through the extension", "Snatch deadlift – pause above knee (#111): strong chest, bar close above the knee"], "clean": ["Hang clean – above the knee (#65): corrects pulling away from the bar early", "Clean deadlift – pause above knee (#133): keep the bar close, do not pull the body away", "Clean deadlift from blocks – above the knee (#136): stay on the balls of the feet, bar close when heavy"]}},
     {id: 'incomplete_ext', group: 'Second pull', name: 'Incomplete extension', lifts: ['snatch', 'clean'], unit: '°', dir: 'lt', minor: 170, major: 160,
       what: 'Largest hip angle at the top of the pull (180° = fully open)',
       cue: 'Finish tall — legs and hips all the way through before you pull under.',
       why: 'Cutting the pull short leaves power on the floor and the bar does not get high enough.',
-      drills: ['Pull with a 1 s hold at full extension', 'Jump shrug', 'Hang power snatch/clean, focus on standing tall']},
+      drills: {"snatch": ["Snatch deadlift with extension – from floor (#116): overloads the extension", "Hang snatch – from the hip (#7): vertical jump extension without leaning back", "Jump squat – reset (#189): focus on a full, powerful extension"], "clean": ["Clean deadlift with extension – from floor (#137): builds timing for the extension", "Hang clean – from the “hip” (#66): vertical jump extension without leaning back", "Clean deadlift with extension – blocks above the knee (#144): push hard and wait for the contact point"]}},
     {id: 'loop', group: 'Turnover and catch', name: 'Big loop (bar swings out)', lifts: ['snatch', 'clean'], unit: 'cm', dir: 'gt', minor: 10, major: 15,
       what: 'Bar travel forward then back after contact',
       cue: 'Up, not out — keep the bar close after contact and pull yourself under.',
       why: 'A big loop means the bar swings away and has to be chased, which costs time and balance.',
-      drills: ['Muscle snatch / muscle clean', 'Hang snatch/clean from above the knee', 'High pull with the bar brushing the body']},
+      drills: {"snatch": ["Slow-motion snatch (#35): keep the bar close all the way up", "Snatch pull – paused at chest (#41): any drift from vertical makes you lose balance", "Muscle snatch (#29): pull the bar overhead actively and close"], "clean": ["Clean pull – paused at navel (#94): find balance and pull the elbows up close", "Hang power clean without split – above the knee (#84): for leaning away from the bar", "Hang power clean – above the knee (#76): pull the elbows up vertically to rack"]}},
     {id: 'jump_forward', group: 'Turnover and catch', name: 'Jumping forward', lifts: ['snatch', 'clean'], unit: 'cm', dir: 'gt', minor: 5, major: 10,
       what: 'How far the feet land in front of where they started',
       cue: 'Stay over the midfoot and pull yourself down, not forward.',
       why: 'Jumping forward usually follows a bar that swung forward; the athlete chases it and loses balance.',
-      drills: ['No-feet snatch/clean (feet stay put)', 'Tall snatch / tall clean', 'Tape lines on the floor to see the landing']},
+      drills: {"snatch": ["Power snatch without split – blocks above the knee (#28): jump hard but stay connected to the ground", "Power snatch without split – from floor (#22): heels down right after the extension, same stance", "Snatch speed pull with split – from floor (#57): slide the feet down into the squat stance"], "clean": ["Power clean without split – blocks above the knee (#87): stops jumping off the ground at extension", "Hang power clean without split – below the knee (#82): accelerate vertically, stay connected to the ground", "Clean speed pull with split – from floor (#105): slide the feet down and out into the squat stance"]}},
     {id: 'jump_back', group: 'Turnover and catch', name: 'Jumping far back', lifts: ['snatch', 'clean'], unit: 'cm', dir: 'gt', minor: 15, major: 25,
       what: 'How far the feet land behind where they started',
       cue: 'Feet out to the sides, not back — land where you can stand up.',
       why: 'A small step back is normal; a big one often comes from leaning back and pulling the bar over the head.',
-      drills: ['No-feet snatch/clean', 'Snatch/clean from the power position with footprints taped on the floor', 'Pull to full extension with balance over the midfoot']},
+      drills: {"snatch": ["Standing snatch (#42): slide the feet outward instead of jumping", "Power snatch without split – from floor (#22): heels down, keep the stance", "Snatch speed pull with split – hang above the knee (#58): extend and slide out while staying connected"], "clean": ["Power clean without split – from floor (#81): helps athletes who jump back", "Clean speed pull with split – hang above the knee (#106): slide out, stay connected to the ground", "Power clean without split – blocks below the knee (#85): no jumping off the ground or wide catch"]}},
     {id: 'bar_forward_catch', group: 'Turnover and catch', name: 'Bar forward in the catch', lifts: ['snatch', 'clean'], unit: 'cm', dir: 'gt', minor: 10, major: 16,
       what: 'Bar in front of the midfoot at the receive',
       cue: 'Receive the bar over the middle of the foot.',
       why: 'A bar caught in front of the base is hard to hold and often lost forward.',
-      drills: ['Snatch balance / tall clean', 'Overhead squat with a pause / front squat with a pause', 'Hang snatch/clean from the power position']},
+      drills: {"snatch": ["Overhead squat – snatch grip, bottom up (#204): stable catch position with the bar over the midfoot", "Snatch press – quarter squat (#224): bar balanced over the midfoot, elbows under the bar", "Drop snatch – full squat (#212): drop straight down into the catch"], "clean": ["Front squat – no hands (#194): for leaning forward in the rack position", "Front squat (#191): upright squat with the bar over the midfoot", "Hang power clean without split – above the knee (#84): for leaning away or a slow rack"]}},
     {id: 'slow_turnover', group: 'Turnover and catch', name: 'Slow turnover', lifts: ['snatch', 'clean'], unit: 's', dir: 'gt', minor: 0.35, major: 0.5,
       what: 'Time from full extension to the receive',
       cue: 'Finish the pull, then pull yourself under fast and aggressively.',
       why: 'A slow turnover lets the bar drop and crash on the athlete.',
-      drills: ['Tall snatch / tall clean', 'Drop snatch / drop clean', 'Muscle snatch / muscle clean']},
+      drills: {"snatch": ["Snatch speed pull (panda pull) – from floor (#53): speed and coordination pulling under the bar", "Snatch turnover (#36): pull under and drop straight down from navel height", "Drop snatch – full squat (#212): drop speed and confidence in the catch"], "clean": ["Clean speed pull (panda pull) – from floor (#101): pull and drop simultaneously after extension", "Clean speed pull – hang above the knee (#103): power and rhythm under the bar", "Power clean without split – blocks above the knee (#87): reversal speed, avoids bar crash"]}},
     {id: 'catch_high', group: 'Turnover and catch', name: 'Catching high', lifts: ['snatch', 'clean'], unit: '°', dir: 'gt', minor: 100, major: 120, notForPower: true,
       what: 'Knee angle at the bottom of the catch (smaller = deeper)',
       cue: 'Pull under and sit straight into the bottom.',
       why: 'Catching high and riding down later is slower and less stable with heavy weights.',
-      drills: ['Overhead squat with a pause / front squat with a pause', 'Snatch balance / tall clean', 'Drop snatch']},
+      drills: {"snatch": ["Drop snatch – full squat (#212): drop straight into the deepest catch position", "3-level snatch (#31): catch at quarter, half and full squat with the same rhythm", "Overhead squat – snatch grip, bottom up (#204): comfort and stability in the bottom"], "clean": ["3-level clean (#89): get used to catching deeper with the same rhythm", "Half clean (#88): acclimates to catching lower instead of riding the bar down", "Front squat – 1¼ (#195): rebound strength right after receiving the clean"]}},
     {id: 'press_out', group: 'Turnover and catch', name: 'Press-out', lifts: ['snatch'], unit: '°', dir: 'gt', minor: 10, major: 20,
       what: 'How much the elbows straighten after the receive',
       cue: 'Punch and lock the arms as the feet land.',
       why: 'Finishing the lockout after the receive is a no-lift in competition and unstable overhead.',
-      drills: ['Snatch balance', 'Muscle snatch', 'Sots press / overhead squat with a pause']},
+      drills: {"snatch": ["Snatch press – quarter squat (#224): press straight with the elbows under the bar", "Push press – wide grip, behind the neck (#217): land and lock out at the same time", "Snatch press – full squat (#222): stable lockout in a deep upright squat"]}},
     {id: 'low_elbows', group: 'Turnover and catch', name: 'Slow or low elbows', lifts: ['clean'], unit: '°', dir: 'gt', minor: 45, major: 60,
       what: 'Upper arm below horizontal at the receive',
       cue: 'Fast elbows — meet the bar with the shoulders, elbows up.',
       why: 'Low elbows let the bar roll forward off the shoulders and pull the chest down.',
-      drills: ['Tall clean', 'Muscle clean', 'Front squat with elbows high, pause in the bottom']}
+      drills: {"clean": ["Hang power clean – above the knee (#76): pull the elbows vertically to rack the bar", "Clean pull – paused at navel (#94): pull the elbows up and stay balanced", "Hang power clean without split – above the knee (#84): for a slow rack"]}}
   ];
 
   // "Muscle snatch / muscle clean" -> the one for this lift; "snatch/clean" -> lift name
@@ -152,7 +152,8 @@ const BPC = (() => {
     t = t.replace(/Snatch\/clean/g, L[0].toUpperCase() + L.slice(1)).replace(/snatch\/clean/g, L);
     return t.replace(/^./, c => c.toUpperCase());
   }
-  const rulesFor = (lift, over) => RULES.filter(r => r.lifts.includes(lift)).map(r => { const o = {...r, ...(over && over[r.id] || {})}; const dr = (over && over[r.id] && over[r.id].drills) || r.drills; return {...o, cue: liftify(o.cue, lift), why: liftify(o.why, lift), drills: dr.map(d => liftify(d, lift))}; });
+  const drillsOf = (r, lift) => Array.isArray(r.drills) ? r.drills : (r.drills[lift] || []);
+  const rulesFor = (lift, over) => RULES.filter(r => r.lifts.includes(lift)).map(r => { const ov = (over && over[r.id]) || {}, o = {...r, ...ov}; const dr = ov['drills_' + lift] || ov.drills || drillsOf(r, lift); return {...o, cue: liftify(o.cue, lift), why: liftify(o.why, lift), drills: dr.map(d => liftify(d, lift))}; });
 
   // returns {faults:[], passed:[], skipped:[], pos, M}
   function evaluate(an, over, opts = {}) {
@@ -202,6 +203,6 @@ const BPC = (() => {
     return {torso: g(M.torso), shin: g(M.shin), knee: g(M.knee), hip: g(M.hip), elbow: g(M.elbow), shVsBar: r1(M.shVsBar[i]), barToHip: r1(M.barToHip[i])};
   }
 
-  return {RULES, rulesFor, evaluate, measure, positions, snapshot, liftify};
+  return {RULES, rulesFor, evaluate, measure, positions, snapshot, liftify, drillsOf, SOURCE: 'Chinese Weightlifting Exercise Guide (344 exercises)'};
 })();
 if (typeof module !== 'undefined') module.exports = BPC;
