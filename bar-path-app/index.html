@@ -685,13 +685,18 @@ function render(tv) {
     ctx.strokeStyle = '#ff4d8d'; ctx.lineWidth = 3 * d; ctx.setLineDash([8 * d, 5 * d]); ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.stroke(); ctx.setLineDash([]);
     ctx.beginPath(); ctx.moveTo(x - 10 * d, y); ctx.lineTo(x + 10 * d, y); ctx.moveTo(x, y - 10 * d); ctx.lineTo(x, y + 10 * d); ctx.stroke();
   }
-  if (dr.tool === 'joints' && W.classList.contains('fs') && st.an && st.an.pose) {
-    const ci = idxAt(st.an, t), p = st.an.pose[ci], fixed = (st.an.je || {})[ci] || {};
-    if (p) for (const k of STICK_JOINTS.map(q => st.an.side + q)) { const i = J[k] * 3; if (p[i + 2] <= 0.25) continue;
-      const near = true, x = R.x + p[i] * R.w, y = R.y + p[i + 1] * R.h;
-      ctx.globalAlpha = near ? 1 : 0.6; ctx.lineWidth = 2.5 * d; ctx.strokeStyle = fixed[J[k]] || (jeDrag && jeDrag.k === k) ? '#22C55E' : '#F8FAFC'; ctx.fillStyle = 'rgba(15,23,42,.35)';
-      ctx.beginPath(); ctx.arc(x, y, (near ? 11 : 8) * d, 0, 7); ctx.fill(); ctx.stroke(); }
-    ctx.globalAlpha = 1;
+  if (dr.tool === 'joints' && W.classList.contains('fs') && st.an) {
+    const ci = idxAt(st.an, t), fixed = (st.an.je || {})[ci] || {}, LBL = {a: 'Ankle', k: 'Knee', h: 'Hip', s: 'Shoulder'};
+    ctx.font = `600 ${11 * d}px system-ui, sans-serif`; ctx.textBaseline = 'middle';
+    for (const sp of jeSpots(st.an, ci)) {
+      const x = R.x + sp.x * R.w, y = R.y + sp.y * R.h, on = fixed[J[sp.k]] || (jeDrag && jeDrag.k === sp.k);
+      ctx.lineWidth = 2.5 * d; ctx.strokeStyle = sp.ghost ? '#F59E0B' : on ? '#22C55E' : '#F8FAFC'; ctx.fillStyle = 'rgba(15,23,42,.35)';
+      if (sp.ghost) ctx.setLineDash([4 * d, 3 * d]);
+      ctx.beginPath(); ctx.arc(x, y, 12 * d, 0, 7); ctx.fill(); ctx.stroke(); ctx.setLineDash([]);
+      const lab = LBL[sp.k[1]] + (sp.ghost ? ' ?' : ''), tw = ctx.measureText(lab).width, lx = x + 16 * d;
+      ctx.fillStyle = 'rgba(15,23,42,.75)'; ctx.fillRect(lx - 3 * d, y - 8 * d, tw + 6 * d, 16 * d);
+      ctx.fillStyle = sp.ghost ? '#F59E0B' : '#F8FAFC'; ctx.fillText(lab, lx, y);
+    }
   }
   drawShapes(ctx, R, d);
   renderHud(t); renderPlayhead(t);
@@ -947,7 +952,7 @@ function setTool(t) {
   dr.tool = dr.tool === t ? null : t; dr.pend = null; dr.cur = null;
   $$('#drawbar [data-tool]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.tool === dr.tool)));
   W.classList.toggle('drawing', !!dr.tool);
-  if (dr.tool === 'joints') tipShow(st.an && st.an.pose ? 'Drag a joint to where it really is. The fix blends into the frames around it.' : 'Joints can be fixed once body tracking is done');
+  if (dr.tool === 'joints') tipShow(st.an ? 'Drag a joint to where it really is. Dashed orange = not found: drag it into place.' : 'Analyze the lift first');
   else if (dr.tool === 'angle') tipShow('Angle: draw the first arm towards the joint, then the second arm');
   else if (dr.tool) tipShow(''); else tipShow('');
   render();
@@ -1015,7 +1020,7 @@ C.addEventListener('pointerup', drEnd); C.addEventListener('pointercancel', drEn
 let jeDrag = null; const jeHist = [];
 const IKS = {a: ['h', 'k', 'a'], h: ['h', 'k', 'a']}; // moving the ankle or hip bends the knee; the shoulder moves on its own
 function boneLen(an, side, a, b) {
-  const v = an.poseBase.map(p => p && p[J[side + a] * 3 + 2] > 0.4 && p[J[side + b] * 3 + 2] > 0.4 ? Math.hypot((p[J[side + a] * 3] - p[J[side + b] * 3]) * an.vw, (p[J[side + a] * 3 + 1] - p[J[side + b] * 3 + 1]) * an.vh) : null).filter(x => x).sort((x, y) => x - y);
+  const v = (an.poseBase || []).map(p => p && p[J[side + a] * 3 + 2] > 0.4 && p[J[side + b] * 3 + 2] > 0.4 ? Math.hypot((p[J[side + a] * 3] - p[J[side + b] * 3]) * an.vw, (p[J[side + a] * 3 + 1] - p[J[side + b] * 3 + 1]) * an.vh) : null).filter(x => x).sort((x, y) => x - y);
   return v.length ? v[v.length >> 1] : null;
 }
 // two-bone IK in pixels: root A, end C, lengths l1, l2; pick the bend nearest the old middle joint
@@ -1028,28 +1033,47 @@ function solveMid(A, C, l1, l2, old) {
   const P1 = [mx - uy * h, my + ux * h], P2 = [mx + uy * h, my - ux * h];
   return Math.hypot(P1[0] - old[0], P1[1] - old[1]) <= Math.hypot(P2[0] - old[0], P2[1] - old[1]) ? P1 : P2;
 }
+// where each of the four joints is on a frame: found by the tracker, or a guess (ghost) to drag into place
+function jeSpots(an, ci) {
+  const p = an.pose && an.pose[ci], f = an.frames, out = [];
+  const mx = 2 * an.rN / 0.45, my = mx * an.vw / an.vh, fc = an.facing || 1; // normalised units per metre
+  const DEF = {s: [-0.02, -0.55], h: [-0.28, -0.42], k: [0.05, -0.02], a: [-0.08, 0.2]}; // metres from the bar (forward = facing), start position
+  for (const q of STICK_JOINTS) {
+    const k = an.side + q, j = J[k] * 3;
+    if (p && p[j + 2] > 0.25) { out.push({k, x: p[j], y: p[j + 1], ghost: false}); continue; }
+    // nearest frame that has this joint; the upper body moves along with the bar, the feet stay put
+    let g = null;
+    if (an.pose) for (let d = 1; d < f.length && !g; d++) for (const i of [ci - d, ci + d]) {
+      const o = an.pose[i]; if (!o || o[j + 2] <= 0.25) continue;
+      const fy = q === 'a' ? 0 : q === 'k' ? 0.4 : 1; g = [o[j], o[j + 1] + (f[ci].y - f[i].y) * fy]; break;
+    }
+    if (!g) g = [f[ci].x + DEF[q][0] * mx * fc, f[ci].y + DEF[q][1] * my];
+    out.push({k, x: Math.min(0.98, Math.max(0.02, g[0])), y: Math.min(0.98, Math.max(0.02, g[1])), ghost: true});
+  }
+  return out;
+}
 function jePick(e) {
-  const an = st.an, ci = idxAt(an, V.currentTime), p = an.pose[ci]; if (!p) return null;
+  const an = st.an, ci = idxAt(an, V.currentTime);
   const r = C.getBoundingClientRect(), R = fitRect(st.vw, st.vh, r.width, r.height), x = e.clientX - r.left, y = e.clientY - r.top;
   let best = null, bd = 44;
-  for (const k of STICK_JOINTS.map(q => an.side + q)) {
-    const i = J[k] * 3; if (p[i + 2] <= 0.25) continue;
-    const d = Math.hypot(R.x + p[i] * R.w - x, R.y + p[i + 1] * R.h - y);
-    if (d < bd) { bd = d; best = k; }
-  }
-  return best ? {k: best, ci} : null;
+  for (const sp of jeSpots(an, ci)) { const d = Math.hypot(R.x + sp.x * R.w - x, R.y + sp.y * R.h - y) + (sp.ghost ? 6 : 0); if (d < bd) { bd = d; best = sp; } }
+  return best ? {k: best.k, ci, sp: best} : null;
 }
 function jeDown(e) {
-  if (!st.an || !st.an.pose) { toast('Joints can be fixed once body tracking is done.'); return false; }
+  if (!st.an) return false;
+  if (poseJob) { toast('Wait for body tracking to finish, then fix the joints.'); return false; }
   pause();
   const hit = jePick(e); if (!hit) return false;
-  const an = st.an, k = hit.k, side = k[0], kind = k.slice(1), chain = k !== 'nose' && IKS[kind];
+  const an = st.an, k = hit.k, side = k[0], kind = k.slice(1), chain = IKS[kind];
+  if (!an.pose) an.pose = an.frames.map(() => null);
+  else if (an.pose === an.poseBase) an.pose = an.pose.slice(); // never touch the tracked base while dragging
+  const cur = an.pose[hit.ci] = an.pose[hit.ci] ? an.pose[hit.ci].slice() : new Array(45).fill(0);
+  const before = cur.slice();
+  if (hit.sp.ghost) { const j = J[k] * 3; cur[j] = hit.sp.x; cur[j + 1] = hit.sp.y; cur[j + 2] = 1; }
   // keep the bone lengths as they are on this frame (falls back to the lift's typical length if a point is missing)
-  const cur = an.pose[hit.ci], len = (a, b2) => { const A = J[side + a] * 3, B = J[side + b2] * 3; return cur[A + 2] > 0.25 && cur[B + 2] > 0.25 ? Math.hypot((cur[A] - cur[B]) * an.vw, (cur[A + 1] - cur[B + 1]) * an.vh) : boneLen(an, side, a, b2); };
+  const len = (a, b2) => { const A = J[side + a] * 3, B = J[side + b2] * 3; return before[A + 2] > 0.25 && before[B + 2] > 0.25 ? Math.hypot((before[A] - before[B]) * an.vw, (before[A + 1] - before[B + 1]) * an.vh) : boneLen(an, side, a, b2); };
   const ls = chain ? [len(chain[0], chain[1]), len(chain[1], chain[2])] : null;
-  if (an.pose === an.poseBase) an.pose = an.pose.slice(); // never touch the tracked base while dragging
-  an.pose[hit.ci] = an.pose[hit.ci].slice();
-  jeDrag = {k, ci: hit.ci, side, kind, chain, ls, pose: an.pose[hit.ci].slice(), moved: false};
+  jeDrag = {k, ci: hit.ci, side, kind, chain: hit.sp.ghost ? null : chain, ls, pose: before, moved: hit.sp.ghost};
   st.layers.body = true; render(); return true;
 }
 function jeMove(e) {
@@ -1069,7 +1093,7 @@ function jeUp() {
   const an = st.an, p = an.pose[d.ci], je = JSON.parse(JSON.stringify(an.je || {}));
   jeHist.push(an.je || {});
   const fr = je[d.ci] || (je[d.ci] = {});
-  for (const k of Object.keys(J)) { const i = J[k] * 3; if (Math.abs(p[i] - d.pose[i]) > 1e-5 || Math.abs(p[i + 1] - d.pose[i + 1]) > 1e-5) fr[J[k]] = [+p[i].toFixed(4), +p[i + 1].toFixed(4)]; }
+  for (const k of Object.keys(J)) { const i = J[k] * 3; if (p[i + 2] > 0.25 && (d.pose[i + 2] <= 0.25 || Math.abs(p[i] - d.pose[i]) > 1e-5 || Math.abs(p[i + 1] - d.pose[i + 1]) > 1e-5)) fr[J[k]] = [+p[i].toFixed(4), +p[i + 1].toFixed(4)]; }
   jeCommit(je);
 }
 function jeUndo() { if (!jeHist.length) { toast('No joint fixes to undo.'); return; } jeCommit(jeHist.pop()); }
@@ -1078,7 +1102,7 @@ function jeCommit(je) {
   const next = buildAnalysis({...an, je, b: an.bEdited ? an.b : null}); next.bEdited = an.bEdited; next.fb = an.fb; next.power = an.power; next.sent = an.sent;
   st.an = next; afterAnalysis(); render();
   const n = Object.keys(je).length;
-  tipShow(n ? `${n} frame${n > 1 ? 's' : ''} fixed by hand · angles and coaching updated` : 'Drag a joint to where it really is. The fix blends into the frames around it.');
+  tipShow(n ? `${n} frame${n > 1 ? 's' : ''} fixed by hand · angles and coaching updated` : 'Drag a joint to where it really is. Dashed orange = not found: drag it into place.');
   if (st.savedId) Store.updateData(st.savedId, {je}).then(() => valCache.delete(st.savedId)).catch(er => toast('Could not save the joint fix: ' + (er.code || er.message), 4000, 'bad'));
 }
 
@@ -1400,7 +1424,7 @@ function buildAnalysis(d) {
     catch (e) { an.pose = an.poseRaw; }
   } else an.pose = an.poseRaw;
   an.poseBase = an.pose;
-  if (an.pose && an.je && Object.keys(an.je).length) { try { an.pose = BP.applyEdits(an.pose, an.je); } catch (e) {} }
+  if (an.je && Object.keys(an.je).length) { try { an.pose = BP.applyEdits(an.pose, an.je, an.frames.length); } catch (e) {} }
   if (an.pose && an.pose.some(p => p)) {
     const vis = side => an.pose.reduce((s, p) => s + (p ? ['s', 'h', 'k', 'a'].reduce((q, k) => q + p[J[side + k] * 3 + 2], 0) : 0), 0);
     an.side = vis('l') > vis('r') ? 'l' : 'r';

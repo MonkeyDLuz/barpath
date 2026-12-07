@@ -454,24 +454,41 @@ const BP = (() => {
     return d ? Math.acos(Math.max(-1, Math.min(1, (v1[0] * v2[0] + v1[1] * v2[1]) / d))) * 180 / Math.PI : null;
   };
 
-  // Coach's joint fixes. edits = {frame: {joint: [x, y]}} (normalised). Each fix is an offset from the tracked
-  // point; between two fixed frames the offset blends linearly, and it fades out over `fade` frames on the outside.
-  function applyEdits(pose, edits, fade = 8) {
-    if (!pose || !edits) return pose;
-    const keys = Object.keys(edits).map(Number).filter(i => pose[i]).sort((a, b) => a - b);
+  // Coach's joint fixes. edits = {frame: {joint: [x, y]}} (normalised).
+  // Where the tracker found the joint, a fix is an offset that blends linearly between fixed frames and fades out
+  // over `fade` frames outside them. Where it found nothing, the fix places the joint, and the gaps between
+  // placed/found points (up to `gap` frames) are filled in a straight line.
+  function applyEdits(pose, edits, n, fade = 8, gap = 15) {
+    if (!edits) return pose;
+    n = pose ? pose.length : n;
+    const keys = Object.keys(edits).map(Number).filter(i => i >= 0 && i < n).sort((a, b) => a - b);
     if (!keys.length) return pose;
-    const out = pose.map(p => p && p.slice()), n = pose.length;
+    const base = pose || new Array(n).fill(null);
+    const out = base.map(p => p && p.slice());
+    const has = (p, j) => p && p[j * 3 + 2] > 0.25;
     for (let j = 0; j < 15; j++) {
-      const K = keys.filter(i => edits[i][j]).map(i => ({i, dx: edits[i][j][0] - pose[i][j * 3], dy: edits[i][j][1] - pose[i][j * 3 + 1]}));
-      if (!K.length) continue;
-      for (let i = 0; i < n; i++) {
-        if (!out[i]) continue;
+      const ks = keys.filter(i => edits[i][j]);
+      if (!ks.length) continue;
+      const K = ks.filter(i => has(base[i], j)).map(i => ({i, dx: edits[i][j][0] - base[i][j * 3], dy: edits[i][j][1] - base[i][j * 3 + 1]}));
+      if (K.length) for (let i = 0; i < n; i++) {
+        if (!has(out[i], j)) continue;
         let dx, dy, w;
         if (i <= K[0].i) { w = Math.max(0, 1 - (K[0].i - i) / fade); dx = K[0].dx * w; dy = K[0].dy * w; }
         else if (i >= K[K.length - 1].i) { const k = K[K.length - 1]; w = Math.max(0, 1 - (i - k.i) / fade); dx = k.dx * w; dy = k.dy * w; }
         else { let a = 0; while (K[a + 1].i < i) a++; const A = K[a], B = K[a + 1], u = (i - A.i) / (B.i - A.i); dx = A.dx + (B.dx - A.dx) * u; dy = A.dy + (B.dy - A.dy) * u; w = 1; }
         if (!w) continue;
         out[i][j * 3] += dx; out[i][j * 3 + 1] += dy; out[i][j * 3 + 2] = Math.max(out[i][j * 3 + 2], 0.9 * w);
+      }
+      // joints placed by hand where the tracker had nothing
+      const placed = new Set();
+      for (const i of ks) if (!has(base[i], j)) { if (!out[i]) out[i] = new Array(45).fill(0); out[i][j * 3] = edits[i][j][0]; out[i][j * 3 + 1] = edits[i][j][1]; out[i][j * 3 + 2] = 1; placed.add(i); }
+      if (!placed.size) continue;
+      // fill the gaps next to placed joints from the nearest known points on each side
+      const known = []; for (let i = 0; i < n; i++) if (has(out[i], j)) known.push(i);
+      for (let q = 0; q < known.length - 1; q++) {
+        const a = known[q], b = known[q + 1]; if (b - a < 2 || b - a > gap || !(placed.has(a) || placed.has(b))) continue;
+        for (let i = a + 1; i < b; i++) { const u = (i - a) / (b - a); if (!out[i]) out[i] = new Array(45).fill(0);
+          out[i][j * 3] = out[a][j * 3] + (out[b][j * 3] - out[a][j * 3]) * u; out[i][j * 3 + 1] = out[a][j * 3 + 1] + (out[b][j * 3 + 1] - out[a][j * 3 + 1]) * u; out[i][j * 3 + 2] = 0.8; }
       }
     }
     return out;
