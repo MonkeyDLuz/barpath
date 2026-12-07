@@ -454,6 +454,28 @@ const BP = (() => {
     return d ? Math.acos(Math.max(-1, Math.min(1, (v1[0] * v2[0] + v1[1] * v2[1]) / d))) * 180 / Math.PI : null;
   };
 
-  return { Tracker, CamTracker, fitPlate, refinePose, series, autoPhases, metrics, angle, smooth, gray, NAMES, kind };
+  // Coach's joint fixes. edits = {frame: {joint: [x, y]}} (normalised). Each fix is an offset from the tracked
+  // point; between two fixed frames the offset blends linearly, and it fades out over `fade` frames on the outside.
+  function applyEdits(pose, edits, fade = 8) {
+    if (!pose || !edits) return pose;
+    const keys = Object.keys(edits).map(Number).filter(i => pose[i]).sort((a, b) => a - b);
+    if (!keys.length) return pose;
+    const out = pose.map(p => p && p.slice()), n = pose.length;
+    for (let j = 0; j < 15; j++) {
+      const K = keys.filter(i => edits[i][j]).map(i => ({i, dx: edits[i][j][0] - pose[i][j * 3], dy: edits[i][j][1] - pose[i][j * 3 + 1]}));
+      if (!K.length) continue;
+      for (let i = 0; i < n; i++) {
+        if (!out[i]) continue;
+        let dx, dy, w;
+        if (i <= K[0].i) { w = Math.max(0, 1 - (K[0].i - i) / fade); dx = K[0].dx * w; dy = K[0].dy * w; }
+        else if (i >= K[K.length - 1].i) { const k = K[K.length - 1]; w = Math.max(0, 1 - (i - k.i) / fade); dx = k.dx * w; dy = k.dy * w; }
+        else { let a = 0; while (K[a + 1].i < i) a++; const A = K[a], B = K[a + 1], u = (i - A.i) / (B.i - A.i); dx = A.dx + (B.dx - A.dx) * u; dy = A.dy + (B.dy - A.dy) * u; w = 1; }
+        if (!w) continue;
+        out[i][j * 3] += dx; out[i][j * 3 + 1] += dy; out[i][j * 3 + 2] = Math.max(out[i][j * 3 + 2], 0.9 * w);
+      }
+    }
+    return out;
+  }
+  return { Tracker, CamTracker, fitPlate, refinePose, applyEdits, series, autoPhases, metrics, angle, smooth, gray, NAMES, kind };
 })();
 if (typeof module !== 'undefined') module.exports = BP;

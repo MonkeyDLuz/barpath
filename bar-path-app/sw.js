@@ -1,5 +1,5 @@
 // Bar Path offline cache. Bump VERSION when files change (the build does it automatically).
-const VERSION = 'bp-c6d64b8b';
+const VERSION = 'bp-3f201c4e';
 const FILES = ["./", "index.html", "core.js", "coach.js", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png", "mp/pose.js", "mp/pose_solution_packed_assets_loader.js", "mp/pose_solution_simd_wasm_bin.js", "mp/pose_solution_simd_wasm_bin.wasm", "mp/pose_solution_wasm_bin.js", "mp/pose_solution_wasm_bin.wasm", "mp/pose_web.binarypb", "mp/pose_solution_packed_assets.data", "mp/pose_landmark_full.tflite"];
 self.addEventListener('install', e => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== VERSION).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
