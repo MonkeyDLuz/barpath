@@ -425,7 +425,7 @@ button.danger{color:#fff;background:#7f1d1d;border-color:var(--alert)}
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LIFTN = {snatch:'Snatch', clean:'Clean', squat:'Squat', deadlift:'Deadlift', bench:'Bench press'};
-const PHC = {'First pull':'#2f80ed','Second pull':'#e0115f','Triple extension':'#06b6d4','Third pull':'#f5a623','Catch':'#12b886','Recover':'#8b7bff','Eccentric':'#2f80ed','Concentric':'#e0115f','Lowering':'#8b7bff'};
+const PHC = {'First pull':'#2f80ed','Second pull':'#e0115f','Triple extension':'#06b6d4','Catch':'#12b886','Recover':'#8b7bff','Eccentric':'#2f80ed','Concentric':'#e0115f','Lowering':'#8b7bff'};
 const KEEP = [0,11,12,13,14,15,16,23,24,25,26,27,28,31,32];
 const J = {nose:0, ls:1, rs:2, le:3, re:4, lw:5, rw:6, lh:7, rh:8, lk:9, rk:10, la:11, ra:12, lf:13, rf:14};
 const dpr = () => Math.min(2, window.devicePixelRatio || 1);
@@ -1469,7 +1469,13 @@ function buildAnalysis(d) {
     if (kn) kneeH = -(kn[1] - toPx[0].y) * an.S.m;
   }
   // lifts saved before "Triple extension" existed: keep the coach's phase edits and slot the new marker in
-  if (an.b && an.b.length === 6 && BP.kind(an.lift) === 'oly') { const auto = BP.autoPhases(an.S, an.lift, kneeH), o = an.b; an.b = [o[0], o[1], o[2], Math.max(o[2], Math.min(auto[3], o[3])), o[3], o[4], o[5]]; }
+  // older saved snatch/clean phase markers: keep the coach's edits and convert them to the current phases
+  if (an.b && BP.kind(an.lift) === 'oly' && an.bv !== 3) {
+    const o = an.b, auto = BP.autoPhases(an.S, an.lift, kneeH);
+    if (o.length === 7) an.b = [o[0], o[1], o[2], o[3], o[5], o[6]];                                     // had "Third pull"
+    else if (o.length === 6) an.b = [o[0], o[1], o[2], Math.max(o[2], Math.min(auto[3], o[3])), o[4], o[5]]; // before "Triple extension"
+  }
+  an.bv = 3;
   if (!an.b || an.b.length !== BP.NAMES[BP.kind(an.lift)].length + 1) an.b = BP.autoPhases(an.S, an.lift, kneeH);
   an.met = BP.metrics(an.S, an.lift, an.b, an.ang);
   return an;
@@ -1633,7 +1639,7 @@ $('#bSave').onclick = async () => {
     }
     progress(0.95, 'Writing…');
     const frames = {t: an.frames.map(f => +(f.t - offset).toFixed(4)), x: an.frames.map(f => +f.x.toFixed(5)), y: an.frames.map(f => +f.y.toFixed(5)), s: an.frames.map(f => f.s), cx: an.frames.map(f => f.cx || 0), cy: an.frames.map(f => f.cy || 0)};
-    const data = {v: 1, camfix: an.camfix !== false, lift: an.lift, facing: an.facing, clip: an.clip, fps: an.fps, rN: an.rN, vw: an.vw, vh: an.vh, b: an.b, frames, pose: an.poseRaw ? an.poseRaw.map(p => p || 0) : null, je: an.je || null};
+    const data = {v: 1, camfix: an.camfix !== false, lift: an.lift, facing: an.facing, clip: an.clip, fps: an.fps, rN: an.rN, vw: an.vw, vh: an.vh, b: an.b, bv: 3, frames, pose: an.poseRaw ? an.poseRaw.map(p => p || 0) : null, je: an.je || null};
     const key = an.met.slice(0, 3).map(m => ({n: m[0], v: m[1], u: m[2]}));
     const sum = {athleteId, lift: an.lift, kg, date, note, key, clip: an.clip, co: {fb: an.fb || {}, power: !!an.power, sent: an.sent || null}};
     if (JSON.stringify(data).length > 240000) { data.pose = null; toast('Long clip: body data not stored, bar path kept.'); }
@@ -1662,7 +1668,7 @@ async function openSaved(id) {
     const frames = d.frames.t.map((t, i) => ({t, x: d.frames.x[i], y: d.frames.y[i], s: d.frames.s[i], cx: d.frames.cx ? d.frames.cx[i] : 0, cy: d.frames.cy ? d.frames.cy[i] : 0}));
     if (url) { st.file = null; st.url = url; await openVideo(url); }
     else { st.url = null; st.dur = 0; }
-    st.an = buildAnalysis({frames, camfix: d.camfix, pose: d.pose ? d.pose.map(p => p || null) : null, lift: d.lift, facing: d.facing, clip: d.clip, fps: d.fps, rN: d.rN, vw: d.vw, vh: d.vh, b: d.b, je: d.je || null});
+    st.an = buildAnalysis({frames, camfix: d.camfix, pose: d.pose ? d.pose.map(p => p || null) : null, lift: d.lift, facing: d.facing, clip: d.clip, fps: d.fps, rN: d.rN, vw: d.vw, vh: d.vh, b: d.b, bv: d.bv, je: d.je || null});
     st.trim = [frames[0].t, frames[frames.length - 1].t]; st.plate = {x: frames[0].x, y: frames[0].y, r: d.rN}; st.mode = 'idle'; st.savedId = id;
     st.an.fb = {...((sum.co && sum.co.fb) || {})}; st.an.power = !!(sum.co && sum.co.power); st.an.sent = (sum.co && sum.co.sent) || null;
     $('#selLift').value = d.lift; setSeg($('#facing'), 'f', d.facing); $('#selClip').value = String(d.clip);
@@ -1788,7 +1794,7 @@ function drawOverlay() {
     const col = p.k === 'A' ? '#e0115f' : '#0aa5c2', b = p.an.b;
     const d = p.X.map((x, i) => (i ? 'L' : 'M') + X(x).toFixed(1) + ' ' + Y(p.Y[i]).toFixed(1)).join('');
     h += `<path d="${d}" fill="none" stroke="${col}" stroke-width="3" stroke-linejoin="round"/>`;
-    const key = BP.kind(p.an.lift) === 'oly' ? b[4] : b[1];
+    const key = BP.kind(p.an.lift) === 'oly' ? BP.catchIdx(p.an) : b[1];
     h += `<circle cx="${X(p.X[key])}" cy="${Y(p.Y[key])}" r="6" fill="${col}" stroke="#fff" stroke-width="2"/>`;
   });
   h += `<text x="${Wd - 8}" y="16" text-anchor="end" font-size="12" fill="currentColor" opacity=".7">dot = catch / bottom</text>`;
