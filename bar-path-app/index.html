@@ -655,22 +655,20 @@ function drawScene(ctx, video, an, R, t, opt) {
   }
   if (opt.body !== false && an.pose && an.pose[ci]) drawStick(ctx, an.pose[ci], R, an.side, s);
 }
+// simple figure: only the side facing the camera — foot, shin, thigh, torso and the arm to the bar;
+// dots on the four main joints (ankle, knee, hip, shoulder)
+const STICK_JOINTS = ['a', 'k', 'h', 's'];
 function drawStick(ctx, p, R, side, s) {
   const pt = k => { const i = J[k] * 3; return p[i + 2] > 0.25 ? [R.x + p[i] * R.w, R.y + p[i + 1] * R.h] : null; };
-  const near = side === 'l' ? 'l' : 'r', far = near === 'l' ? 'r' : 'l';
-  const seg = (a, b, col, w, al) => { const A = pt(a), B = pt(b); if (!A || !B) return; ctx.globalAlpha = al; ctx.strokeStyle = 'rgba(0,0,0,.5)'; ctx.lineWidth = (w + 3) * s; ctx.beginPath(); ctx.moveTo(...A); ctx.lineTo(...B); ctx.stroke(); ctx.strokeStyle = col; ctx.lineWidth = w * s; ctx.beginPath(); ctx.moveTo(...A); ctx.lineTo(...B); ctx.stroke(); };
-  ctx.lineCap = 'round';
-  for (const [sd, al] of [[far, 0.45], [near, 1]]) {
-    seg(sd + 's', sd + 'e', '#22d3ee', 5, al); seg(sd + 'e', sd + 'w', '#67e8f9', 5, al);      // upper arm, forearm
-    seg(sd + 'h', sd + 'k', '#facc15', 6, al); seg(sd + 'k', sd + 'a', '#fde047', 6, al);      // thigh, shin
-    seg(sd + 'a', sd + 'f', '#fef08a', 4, al);                                                // foot
-  }
-  seg('ls', 'rs', '#ffffff', 4, .8); seg('lh', 'rh', '#ffffff', 4, .8);
-  seg(near + 's', near + 'h', '#ffffff', 6, 1); seg(far + 's', far + 'h', '#ffffff', 4, .45);   // torso
-  const n = pt('nose'), sh = pt(near + 's');
-  if (n && sh) { ctx.globalAlpha = 1; ctx.strokeStyle = '#fff'; ctx.lineWidth = 3 * s; ctx.beginPath(); ctx.arc(n[0], n[1], 10 * s, 0, 7); ctx.stroke(); }
-  ctx.globalAlpha = 1; ctx.fillStyle = '#fff';
-  for (const k of ['s', 'e', 'w', 'h', 'k', 'a']) { const q = pt(near + k); if (q) { ctx.beginPath(); ctx.arc(q[0], q[1], 4 * s, 0, 7); ctx.fill(); } }
+  const n = side === 'l' ? 'l' : 'r';
+  const seg = (a, b, col, w) => { const A = pt(n + a), B = pt(n + b); if (!A || !B) return; ctx.strokeStyle = 'rgba(0,0,0,.5)'; ctx.lineWidth = (w + 3) * s; ctx.beginPath(); ctx.moveTo(...A); ctx.lineTo(...B); ctx.stroke(); ctx.strokeStyle = col; ctx.lineWidth = w * s; ctx.beginPath(); ctx.moveTo(...A); ctx.lineTo(...B); ctx.stroke(); };
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.globalAlpha = 1;
+  seg('a', 'f', '#fef08a', 4);                          // foot
+  seg('k', 'a', '#fde047', 6); seg('h', 'k', '#facc15', 6); // shin, thigh
+  seg('s', 'h', '#ffffff', 6);                          // torso
+  seg('s', 'e', '#22d3ee', 5); seg('e', 'w', '#67e8f9', 5); // arm to the bar
+  ctx.fillStyle = '#fff';
+  for (const k of STICK_JOINTS) { const q = pt(n + k); if (q) { ctx.beginPath(); ctx.arc(q[0], q[1], 4.5 * s, 0, 7); ctx.fill(); } }
 }
 
 /* ---------- stage rendering ---------- */
@@ -689,8 +687,8 @@ function render(tv) {
   }
   if (dr.tool === 'joints' && W.classList.contains('fs') && st.an && st.an.pose) {
     const ci = idxAt(st.an, t), p = st.an.pose[ci], fixed = (st.an.je || {})[ci] || {};
-    if (p) for (const k of Object.keys(J)) { const i = J[k] * 3; if (p[i + 2] <= 0.25) continue;
-      const near = k[0] === st.an.side || k === 'nose', x = R.x + p[i] * R.w, y = R.y + p[i + 1] * R.h;
+    if (p) for (const k of STICK_JOINTS.map(q => st.an.side + q)) { const i = J[k] * 3; if (p[i + 2] <= 0.25) continue;
+      const near = true, x = R.x + p[i] * R.w, y = R.y + p[i + 1] * R.h;
       ctx.globalAlpha = near ? 1 : 0.6; ctx.lineWidth = 2.5 * d; ctx.strokeStyle = fixed[J[k]] || (jeDrag && jeDrag.k === k) ? '#22C55E' : '#F8FAFC'; ctx.fillStyle = 'rgba(15,23,42,.35)';
       ctx.beginPath(); ctx.arc(x, y, (near ? 11 : 8) * d, 0, 7); ctx.fill(); ctx.stroke(); }
     ctx.globalAlpha = 1;
@@ -1015,7 +1013,7 @@ C.addEventListener('pointerup', drEnd); C.addEventListener('pointercancel', drEn
 // Moving a hand, foot, hip or shoulder bends the elbow or knee in between like a real limb (bone lengths kept);
 // dragging an elbow or knee itself places it exactly where you put it.
 let jeDrag = null; const jeHist = [];
-const IKS = {w: ['s', 'e', 'w'], a: ['h', 'k', 'a'], s: ['s', 'e', 'w'], h: ['h', 'k', 'a']};
+const IKS = {a: ['h', 'k', 'a'], h: ['h', 'k', 'a']}; // moving the ankle or hip bends the knee; the shoulder moves on its own
 function boneLen(an, side, a, b) {
   const v = an.poseBase.map(p => p && p[J[side + a] * 3 + 2] > 0.4 && p[J[side + b] * 3 + 2] > 0.4 ? Math.hypot((p[J[side + a] * 3] - p[J[side + b] * 3]) * an.vw, (p[J[side + a] * 3 + 1] - p[J[side + b] * 3 + 1]) * an.vh) : null).filter(x => x).sort((x, y) => x - y);
   return v.length ? v[v.length >> 1] : null;
@@ -1034,9 +1032,9 @@ function jePick(e) {
   const an = st.an, ci = idxAt(an, V.currentTime), p = an.pose[ci]; if (!p) return null;
   const r = C.getBoundingClientRect(), R = fitRect(st.vw, st.vh, r.width, r.height), x = e.clientX - r.left, y = e.clientY - r.top;
   let best = null, bd = 44;
-  for (const k of Object.keys(J)) {
+  for (const k of STICK_JOINTS.map(q => an.side + q)) {
     const i = J[k] * 3; if (p[i + 2] <= 0.25) continue;
-    const d = Math.hypot(R.x + p[i] * R.w - x, R.y + p[i + 1] * R.h - y) + (k[0] !== an.side && k !== 'nose' ? 10 : 0);
+    const d = Math.hypot(R.x + p[i] * R.w - x, R.y + p[i + 1] * R.h - y);
     if (d < bd) { bd = d; best = k; }
   }
   return best ? {k: best, ci} : null;
