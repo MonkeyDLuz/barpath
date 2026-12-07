@@ -669,12 +669,12 @@ function drawStick(ctx, p, R, side, s) {
 
 /* ---------- stage rendering ---------- */
 function sizeCanvas(cv) { const r = cv.getBoundingClientRect(), d = dpr(); const w = Math.round(r.width * d), h = Math.round(r.height * d); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } return d; }
-function render() {
+function render(tv) {
   const d = sizeCanvas(C), ctx = C.getContext('2d');
   ctx.fillStyle = '#000'; ctx.fillRect(0, 0, C.width, C.height);
   $('#bFull').hidden = !st.url;
   if (!st.url || !st.vw) return;
-  const R = fitRect(st.vw, st.vh, C.width, C.height), t = V.currentTime;
+  const R = fitRect(st.vw, st.vh, C.width, C.height), t = typeof tv === 'number' ? tv : V.currentTime;
   drawScene(ctx, V, st.an, R, t, {scale: d, path: st.layers.path, body: st.layers.body, full: st.layers.full});
   if ((st.mode === 'tap' || st.mode === 'size' || st.mode === 'fix') && st.plate) {
     const x = R.x + st.plate.x * R.w, y = R.y + st.plate.y * R.h, r = st.plate.r * R.w;
@@ -684,10 +684,12 @@ function render() {
   drawShapes(ctx, R, d);
   renderHud(t); renderPlayhead(t);
 }
+let hudKey = null;
 function renderHud(t) {
   const h = $('#hud'), an = st.an;
-  if (!an) { h.innerHTML = ''; return; }
+  if (!an) { if (hudKey !== null) { h.innerHTML = ''; hudKey = null; } return; }
   const i = idxAt(an, t), p = phaseIdx(an, i), n = phaseNames(an);
+  const key = [an, an.ang, i, p]; if (hudKey && key.every((v, k) => v === hudKey[k])) return; hudKey = key;
   const S = an.S, parts = [];
   if (p >= 0) parts.push(`<span style="background:${PHC[n[p]]}"><b>${n[p]}</b></span>`);
   parts.push(`<span>Speed <b>${fmt(S.vy[i])}</b> m/s</span>`, `<span>Height <b>${fmt(S.Y[i] * 100, 0)}</b> cm</span>`);
@@ -767,6 +769,9 @@ function axisChart(fig, series, t, opt) {
   const svg = chartSvg(fig), Wd = fig.clientWidth, Ht = fig.clientHeight;
   if (!Wd) return;
   const an = st.an;
+  const key = an ? [an, an.b.join(), Wd, Ht, opt.none, ...series.map(s => s.v)] : null;
+  if (key && fig._cur && fig._cur.key.length === key.length && key.every((v, k) => v === fig._cur.key[k])) { chartCursor(fig, t); return; }
+  fig._cur = null;
   if (!an) { svg.innerHTML = `<text x="${Wd / 2}" y="${Ht / 2}" text-anchor="middle" fill="currentColor" opacity=".55" font-size="14">${esc(opt.empty)}</text>`; return; }
   const f = an.frames, t0 = f[0].t, t1 = f[f.length - 1].t, L = 38, Rr = 8, T = 8, B = 22;
   let lo = Infinity, hi = -Infinity;
@@ -786,11 +791,17 @@ function axisChart(fig, series, t, opt) {
     s.v.forEach((v, i) => { if (v == null || !isFinite(v)) { pen = false; return; } d += (pen ? 'L' : 'M') + X(f[i].t).toFixed(1) + ' ' + Y(v).toFixed(1); pen = true; });
     h += `<path d="${d}" fill="none" stroke="${s.c}" stroke-width="2.2" stroke-linejoin="round"/>`;
   });
-  const ci = idxAt(an, t), px = X(f[ci].t);
-  h += `<line x1="${px}" x2="${px}" y1="${T}" y2="${Ht - B}" stroke="currentColor" stroke-width="1.5"/>`;
-  series.forEach(s => { const v = s.v[ci]; if (v != null && isFinite(v)) h += `<circle cx="${px}" cy="${Y(v)}" r="4" fill="${s.c}"/>`; });
   if (opt.leg) { let x = L + 6; series.forEach(s => { h += `<rect x="${x}" y="${T + 4}" width="10" height="10" rx="2" fill="${s.c}"/><text x="${x + 14}" y="${T + 13}" font-size="12" fill="currentColor">${esc(s.n)}</text>`; x += 14 + s.n.length * 7 + 14; }); }
-  svg.innerHTML = h;
+  svg.innerHTML = h + '<g class="cur"></g>';
+  fig._cur = {key, X, Y, T, Ht, B, series, ci: -1};
+  chartCursor(fig, t);
+}
+function chartCursor(fig, t) {
+  const c = fig._cur, an = st.an, ci = idxAt(an, t); if (c.ci === ci) return; c.ci = ci;
+  const px = c.X(an.frames[ci].t);
+  let h = `<line x1="${px}" x2="${px}" y1="${c.T}" y2="${c.Ht - c.B}" stroke="currentColor" stroke-width="1.5"/>`;
+  c.series.forEach(s => { const v = s.v[ci]; if (v != null && isFinite(v)) h += `<circle cx="${px}" cy="${c.Y(v)}" r="4" fill="${s.c}"/>`; });
+  fig.querySelector('svg .cur').innerHTML = h;
 }
 function drawSpeed(t) { axisChart($('#cSpeed'), st.an ? [{v: st.an.S.vy, c: '#e0115f', n: 'speed'}] : [], t, {zero: true, step: r => r > 3 ? 1 : 0.5, empty: 'Bar speed appears after analysis', none: 'No data'}); }
 function drawAngles(t) { axisChart($('#cAng'), st.an && st.an.ang ? [{v: st.an.ang.knee, c: '#d9a400', n: 'knee'}, {v: st.an.ang.hip, c: '#2f80ed', n: 'hip'}, {v: st.an.ang.elbow, c: '#0aa5c2', n: 'elbow'}] : [], t, {step: r => r > 120 ? 30 : r > 50 ? 20 : 10, empty: 'Angles appear after analysis', none: poseJob ? 'Body tracking in progress…' : st.an && !st.an.pose ? 'Body tracking was off for this lift' : 'Body not found in this clip', leg: true}); }
@@ -838,9 +849,15 @@ function play() {
   const [a, b] = st.an ? detRange() : st.trim;
   const go = () => { V.playbackRate = st.speed; V.play().catch(() => {}); $('#bPlay').textContent = 'Pause'; loop(); };
   if (V.currentTime >= b - 0.02 || V.currentTime < a) seek(V, a).then(go); else go();
-  function loop() { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { if (V.currentTime >= b) { pause(); seek(V, b).then(render); return; } render(); if (!V.paused) loop(); }); }
+  // redraw once per new video frame (not every screen refresh), using the frame's own time so the overlay stays locked to the picture
+  function loop() {
+    cancelAnimationFrame(raf); const my = ++loopId;
+    const step = t => { if (my !== loopId) return; if (t >= b) { pause(); seek(V, b).then(render); return; } render(t); if (!V.paused) loop(); };
+    if (V.requestVideoFrameCallback) V.requestVideoFrameCallback((now, m) => step(m.mediaTime)); else raf = requestAnimationFrame(() => step(V.currentTime));
+  }
 }
-function pause() { V.pause(); cancelAnimationFrame(raf); $('#bPlay').textContent = 'Play'; }
+let loopId = 0;
+function pause() { V.pause(); cancelAnimationFrame(raf); loopId++; $('#bPlay').textContent = 'Play'; }
 function frameDt() { return 1 / (st.an ? st.an.fps : settings().fps); }
 $('#bPlay').onclick = () => V.paused ? play() : pause();
 $('#bPrev').onclick = () => { pause(); seek(V, V.currentTime - frameDt()).then(render); };
@@ -1171,7 +1188,9 @@ async function runAnalysis() {
   pause(); stopPoseJob(); setBusy(true, 'Tracking the bar…');
   try {
     const frames = [], tStart = performance.now();
+    runFlag({job: 'bar', at: Date.now()});
     await trackRange(st.trim[0], st.trim[1], st.plate, false, null, frames, []);
+    runFlag(null);
     const secs = (performance.now() - tStart) / 1000;
     const dts = frames.slice(1).map((f, i) => f.t - frames[i].t).sort((a, b) => a - b), fps = Math.round(1 / (dts[dts.length >> 1] || 1 / 30)); // after filling, frames are evenly spaced
     st.an = buildAnalysis({frames, camfix: cfg.camfix, pose: null, lift: cfg.lift, facing: cfg.facing, clip: cfg.clip, fps, rN: st.plate.r, vw: st.vw, vh: st.vh, b: null});
@@ -1180,7 +1199,7 @@ async function runAnalysis() {
     window.__bpLastSecs = secs;
     if (cfg.pose) startPoseJob(st.an); else toast(`Bar path ready in ${secs.toFixed(1)} s.`);
   } catch (e) {
-    setBusy(false); render();
+    runFlag(null); setBusy(false); render();
     if (e.message !== 'cancelled') toast('Analysis stopped: ' + e.message, 4000, 'bad');
   }
 }
@@ -1189,7 +1208,17 @@ async function runAnalysis() {
    so you can already review the bar path while it works. Every analysed frame gets its own body pose. */
 const V2 = $('#vid2');
 let poseJob = null;
-function stopPoseJob() { if (poseJob) { poseJob.stop = true; poseJob = null; V2.pause(); } setPoseChip(null); }
+function stopPoseJob() { if (poseJob) { poseJob.stop = true; poseJob = null; V2.pause(); } setPoseChip(null); releaseV2(); runFlag(null); }
+// the hidden helper video is unloaded when not in use, so the iPad only holds one decoded video in memory
+let v2Timer = 0;
+function releaseV2(later) {
+  clearTimeout(v2Timer);
+  const go = () => { if (poseJob) return; V2.pause(); V2.removeAttribute('src'); V2.load(); };
+  if (later) v2Timer = setTimeout(go, later); else go();
+}
+async function useV2() { clearTimeout(v2Timer); if (V2.src !== V.src) await new Promise((res, rej) => { V2.onloadedmetadata = res; V2.onerror = () => rej(new Error('video')); V2.src = V.src; V2.load(); }); }
+// crash guard: if the app is closed by the iPad during heavy work, the next start knows about it
+function runFlag(v) { try { if (v) localStorage.setItem('bp-run', JSON.stringify(v)); else localStorage.removeItem('bp-run'); } catch (e) {} }
 function setPoseChip(txt) { const c = $('#poseChip'); if (!c) return; c.hidden = !txt; c.textContent = txt || ''; }
 async function startPoseJob(an) {
   const job = {stop: false}; poseJob = job; const t0 = performance.now();
@@ -1203,7 +1232,8 @@ async function startPoseJob(an) {
     await api.setModel(model); an.poseModel = model;
     if (job.stop) return;
     api.reset();
-    if (V2.src !== V.src) await new Promise((res, rej) => { V2.onloadedmetadata = res; V2.onerror = () => rej(new Error('video')); V2.src = V.src; V2.load(); });
+    runFlag({job: 'body', model, at: Date.now()});
+    await useV2();
     const times = an.frames.map(f => f.t), n = times.length, poses = new Array(n).fill(undefined);
     // zoom on the athlete: one fixed crop for the whole lift (from the bar path), at the video's own resolution
     const mx = 2 * an.rN / 0.45, my = mx * an.vw / an.vh; // normalised units per metre
@@ -1211,7 +1241,7 @@ async function startPoseJob(an) {
     let x0 = Math.min(...bx) - 0.9 * mx, x1 = Math.max(...bx) + 0.9 * mx, y0 = Math.min(...by) - 0.65 * my, y1 = Math.max(...by) + 0.42 * my;
     x0 = Math.max(0, x0); y0 = Math.max(0, y0); x1 = Math.min(1, x1); y1 = Math.min(1, y1);
     if (x1 - x0 < 0.2 || y1 - y0 < 0.2) { x0 = 0; y0 = 0; x1 = 1; y1 = 1; }
-    const cw = (x1 - x0) * an.vw, chh = (y1 - y0) * an.vh, k = Math.min(1, 1280 / Math.max(cw, chh));
+    const cw = (x1 - x0) * an.vw, chh = (y1 - y0) * an.vh, k = Math.min(1, 800 / Math.max(cw, chh)); // the model looks at 256 px, so 800 px is plenty
     const pc = document.createElement('canvas'); pc.width = Math.round(cw * k); pc.height = Math.round(chh * k);
     const px = pc.getContext('2d');
     an.poseCrop = [x0, y0, x1, y1];
@@ -1255,12 +1285,12 @@ async function startPoseJob(an) {
     if (job.stop || st.an !== an) return;
     const keepB = an.bEdited ? an.b : null;
     const next = buildAnalysis({...an, pose: poses.map(p => p || null), poseRaw: poses.map(p => p || null), b: keepB}); next.bEdited = an.bEdited; next.fb = an.fb; next.power = an.power; next.sent = an.sent;
-    st.an = next; poseJob = null; setPoseChip(null);
+    st.an = next; poseJob = null; setPoseChip(null); runFlag(null); releaseV2(1500);
     afterAnalysis(); render();
     toast(`Body tracking done (${((performance.now() - t0) / 1000).toFixed(1)} s).`, 3200, 'ok');
     window.__bpPoseSecs = (performance.now() - t0) / 1000;
   } catch (e) {
-    if (poseJob === job) { poseJob = null; setPoseChip(null); toast('Body tracking could not run — bar results are unaffected.'); updateSteps(); }
+    if (poseJob === job) { poseJob = null; setPoseChip(null); runFlag(null); releaseV2(); toast('Body tracking could not run — bar results are unaffected.'); updateSteps(); }
   }
 }
 // builds series, angles, phases and metrics for any lift (live or saved)
@@ -1767,7 +1797,7 @@ function cropRect(an, cw, ch) {
 async function drawThumbs(res) {
   const job = ++thumbJob, an = st.an; if (!st.url) return;
   try {
-    if (V2.src !== V.src) await new Promise((ok, bad) => { V2.onloadedmetadata = ok; V2.onerror = bad; V2.src = V.src; V2.load(); });
+    await useV2();
     for (let j = 0; j < res.pos.list.length; j++) {
       if (job !== thumbJob || poseJob) return;
       const p = res.pos.list[j], cv = $('#th' + j); if (!cv) return;
@@ -1778,6 +1808,7 @@ async function drawThumbs(res) {
       drawScene(ctx, V2, an, R, an.frames[p.i].t, {scale: 1.1, path: true, body: true, full: false});
     }
   } catch (e) {}
+  if (job === thumbJob) releaseV2(1500);
 }
 $('#coPos').onclick = e => { const b = e.target.closest('.poscard'); if (b) jumpTo(+b.dataset.i); };
 $('#coFaults').onclick = e => { const b = e.target.closest('[data-jump]'); if (b) jumpTo(+b.dataset.jump); };
@@ -1983,6 +2014,17 @@ $('#facing').onclick = e => { const b = e.target.closest('button'); if (!b) retu
 
 /* ---------- start ---------- */
 if (prefs.cfg) { const c = prefs.cfg; $('#selLift').value = c.lift || 'snatch'; setSeg($('#facing'), 'f', c.facing || 1); $('#selClip').value = String(c.clip || 1); $('#chkPose').checked = c.pose !== false; $('#chkCam').checked = c.camfix !== false; if (c.poseModel) $('#selPoseModel').value = c.poseModel; }
+// the iPad closed the app during an analysis last time: step down to the lighter setting
+(() => {
+  let r = null; try { r = JSON.parse(localStorage.getItem('bp-run') || 'null'); } catch (e) {}
+  runFlag(null);
+  if (!r || Date.now() - r.at > 864e5) return;
+  if (r.job === 'body' && r.model === 'heavy') {
+    $('#selPoseModel').value = 'full'; prefs.cfg = {...(prefs.cfg || {}), poseModel: 'full'}; savePrefs();
+    setTimeout(() => toast('The iPad closed the app during body tracking with the Precise model, so it is set back to Standard.', 7000, 'bad'), 800);
+  } else if (r.job === 'body') setTimeout(() => toast('The iPad closed the app during body tracking. Trim the clip shorter, or close other apps and tabs, and try again.', 7000, 'bad'), 800);
+  else setTimeout(() => toast('The iPad closed the app during tracking. Trim the clip shorter, or close other apps and tabs, and try again.', 7000, 'bad'), 800);
+})();
 renderAthSelect(); updateSteps(); buildTimelines(); render(); renderExportAvail();
 Store.init().catch(() => setPill('bad', 'Saving unavailable here'));
 window.__bp = {st, loadFile, runAnalysis, Store, settings};
