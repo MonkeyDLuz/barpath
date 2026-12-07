@@ -425,7 +425,7 @@ button.danger{color:#fff;background:#7f1d1d;border-color:var(--alert)}
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LIFTN = {snatch:'Snatch', clean:'Clean', squat:'Squat', deadlift:'Deadlift', bench:'Bench press'};
-const PHC = {'First pull':'#2f80ed','Second pull':'#e0115f','Turnover':'#f5a623','Catch':'#12b886','Recovery':'#8b7bff','Eccentric':'#2f80ed','Concentric':'#e0115f','Lowering':'#8b7bff'};
+const PHC = {'First pull':'#2f80ed','Second pull':'#e0115f','Triple extension':'#06b6d4','Third pull':'#f5a623','Catch':'#12b886','Recover':'#8b7bff','Eccentric':'#2f80ed','Concentric':'#e0115f','Lowering':'#8b7bff'};
 const KEEP = [0,11,12,13,14,15,16,23,24,25,26,27,28,31,32];
 const J = {nose:0, ls:1, rs:2, le:3, re:4, lw:5, rw:6, lh:7, rh:8, lk:9, rk:10, la:11, ra:12, lf:13, rf:14};
 const dpr = () => Math.min(2, window.devicePixelRatio || 1);
@@ -1438,6 +1438,8 @@ function buildAnalysis(d) {
     const p0 = an.pose.find(p => p), kn = g(p0, an.side + 'k');
     if (kn) kneeH = -(kn[1] - toPx[0].y) * an.S.m;
   }
+  // lifts saved before "Triple extension" existed: keep the coach's phase edits and slot the new marker in
+  if (an.b && an.b.length === 6 && BP.kind(an.lift) === 'oly') { const auto = BP.autoPhases(an.S, an.lift, kneeH), o = an.b; an.b = [o[0], o[1], o[2], Math.max(o[2], Math.min(auto[3], o[3])), o[3], o[4], o[5]]; }
   if (!an.b || an.b.length !== BP.NAMES[BP.kind(an.lift)].length + 1) an.b = BP.autoPhases(an.S, an.lift, kneeH);
   an.met = BP.metrics(an.S, an.lift, an.b, an.ang);
   return an;
@@ -1756,7 +1758,7 @@ function drawOverlay() {
     const col = p.k === 'A' ? '#e0115f' : '#0aa5c2', b = p.an.b;
     const d = p.X.map((x, i) => (i ? 'L' : 'M') + X(x).toFixed(1) + ' ' + Y(p.Y[i]).toFixed(1)).join('');
     h += `<path d="${d}" fill="none" stroke="${col}" stroke-width="3" stroke-linejoin="round"/>`;
-    const key = BP.kind(p.an.lift) === 'oly' ? b[3] : b[1];
+    const key = BP.kind(p.an.lift) === 'oly' ? b[4] : b[1];
     h += `<circle cx="${X(p.X[key])}" cy="${Y(p.Y[key])}" r="6" fill="${col}" stroke="#fff" stroke-width="2"/>`;
   });
   h += `<text x="${Wd - 8}" y="16" text-anchor="end" font-size="12" fill="currentColor" opacity=".7">dot = catch / bottom</text>`;

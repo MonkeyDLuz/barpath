@@ -362,7 +362,7 @@ const BP = (() => {
   }
 
   const OLY = ['snatch', 'clean'];
-  const NAMES = { oly: ['First pull', 'Second pull', 'Turnover', 'Catch', 'Recovery'], down: ['Eccentric', 'Concentric'], dl: ['Concentric', 'Lowering'] };
+  const NAMES = { oly: ['First pull', 'Second pull', 'Triple extension', 'Third pull', 'Catch', 'Recover'], down: ['Eccentric', 'Concentric'], dl: ['Concentric', 'Lowering'] };
   const kind = lift => OLY.includes(lift) ? 'oly' : lift === 'deadlift' ? 'dl' : 'down';
   const imax = (a, s, e) => { let b = s; for (let i = s; i <= e; i++) if (a[i] > a[b]) b = i; return b; };
   const imin = (a, s, e) => { let b = s; for (let i = s; i <= e; i++) if (a[i] < a[b]) b = i; return b; };
@@ -381,7 +381,7 @@ const BP = (() => {
   // returns boundary indices b (phases[i] = b[i]..b[i+1]); kneeH = bar height (m) of the knee at lift-off, or null
   function autoPhases(S, lift, kneeH) {
     const { Y, vy } = S, last = Y.length - 1, k = kind(lift);
-    if (last < 4) return k === 'oly' ? [0, 0, 0, 0, 0, last] : [0, 0, last];
+    if (last < 4) return k === 'oly' ? [0, 0, 0, 0, 0, 0, last] : [0, 0, last];
     if (k === 'oly') {
       let lo = 0; while (lo < last && vy[lo] < 0.1) lo++;               // lift-off
       let a1 = lo; while (a1 < last && vy[a1] < 0.5) a1++;               // clearly moving up
@@ -396,7 +396,13 @@ const BP = (() => {
       let fin = c; for (let i = c; i <= last; i++) if (Y[i] > Y[fin] - 0.005) fin = i;
       while (fin < last && Math.abs(vy[fin]) > 0.05) fin++;
       const ce = Math.min(fin, c + Math.max(1, Math.round((fin - c) * 0.2)));
-      return [lo, knee, vpk, c, ce, fin];
+      // triple extension: a short moment from peak bar speed (full extension) until the bar stops being driven up
+      // (speed has dropped a quarter), at most 0.12 s and never past the top of the pull
+      const dt = (S.t[last] - S.t[0]) / last || 1 / 30, cap = Math.max(1, Math.round(0.12 / dt));
+      let ext = vpk + 1; while (ext < vpk + cap && ext < top && vy[ext] > vy[vpk] * 0.75) ext++;
+      ext = Math.max(vpk + 1, Math.min(ext, c - 1));
+      if (ext >= c) ext = vpk; // too few frames: zero-length moment
+      return [lo, knee, vpk, ext, c, ce, fin];
     }
     if (k === 'dl') {
       let lo = 0; while (lo < last && vy[lo] < 0.05) lo++;
@@ -416,7 +422,7 @@ const BP = (() => {
     const out = [];
     const angAt = (name, i) => ang && ang[name] && ang[name][i] != null ? dg(ang[name][i]) : null;
     if (k === 'oly') {
-      const [lo, knee, vpk, c, , fin] = b;
+      const [lo, knee, vpk, ext, c, , fin] = b;
       const top = imax(Y, vpk, Math.max(vpk, c));
       const pk = imax(vy, lo, Math.max(lo, c));
       const fwd = imax(X, lo, Math.max(lo, c)), back = imin(X, vpk, Math.max(vpk, c));
@@ -425,7 +431,7 @@ const BP = (() => {
         ['Max forward of start', cm(Math.max(0, X[fwd])), 'cm', fwd], ['Bar vs start at catch', cm(X[c]), 'cm', c],
         ['Loop (fwd → back)', cm(X[fwd] - X[back]), 'cm', back],
         ['First pull time', r2(t[knee] - t[lo]), 's', knee], ['Second pull time', r2(t[vpk] - t[knee]), 's', vpk],
-        ['Turnover time', r2(t[c] - t[vpk]), 's', c], ['Recovery time', r2(t[fin] - t[c]), 's', fin]);
+        ['Triple extension time', r2(t[ext] - t[vpk]), 's', ext], ['Third pull time', r2(t[c] - t[ext]), 's', c], ['Recover time', r2(t[fin] - t[c]), 's', fin]);
       const kc = angAt('knee', c), hc = angAt('hip', c);
       if (kc != null) out.push(['Knee angle at catch', kc, '°', c]);
       if (hc != null) out.push(['Hip angle at catch', hc, '°', c]);
