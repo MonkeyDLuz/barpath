@@ -13,8 +13,8 @@ const BPC = (() => {
   function measure(an) {
     const n = an.frames.length, f = an.facing, m = an.S.m * 100; // cm per px
     const sd = an.side || (f === 1 ? 'r' : 'l');
-    const P = (i, k) => { const p = an.pose && an.pose[i]; if (!p) return null; const q = J[sd + k] * 3; return p[q + 2] >= 0.3 ? [p[q] * an.vw, p[q + 1] * an.vh] : null; };
-    const bar = i => [an.frames[i].x * an.vw, an.frames[i].y * an.vh];
+    const P = (i, k) => { const p = an.pose && an.pose[i]; if (!p) return null; const q = J[sd + k] * 3; return p[q + 2] >= 0.3 ? [p[q] * an.vw * (an.sx || 1), p[q + 1] * an.vh] : null; };
+    const bar = i => [an.frames[i].x * an.vw * (an.sx || 1), an.frames[i].y * an.vh];
     const out = {torso: [], shin: [], knee: [], hip: [], elbow: [], hipH: [], shH: [], shVsBar: [], barToHip: [], footX: [], barVsFoot: [], upperArm: [], barAboveKnee: [], barAboveHip: []};
     for (let i = 0; i < n; i++) {
       const s = P(i, 's'), h = P(i, 'h'), k = P(i, 'k'), a = P(i, 'a'), ft = P(i, 'f'), e = P(i, 'e'), w = P(i, 'w'), b = bar(i);

@@ -297,6 +297,7 @@ button.danger{color:#fff;background:#7f1d1d;border-color:var(--alert)}
      <div class="fld"><label for="inKg">Weight (kg)</label><input type="number" id="inKg" inputmode="decimal" min="0" step="0.5" placeholder="e.g. 70"></div>
     </div>
     <div class="fld"><label>Athlete faces (in the video)</label><div class="seg" id="facing"><button data-f="-1">← Left</button><button data-f="1" aria-pressed="true">Right →</button></div></div>
+    <div class="fld"><label>Camera angle</label><div class="seg" id="view"><button data-v="90" aria-pressed="true">Side on</button><button data-v="45">45° front</button></div></div>
     <div class="fld"><label for="selClip">Clip speed</label><select id="selClip"><option value="1">Normal</option><option value="4">Slow-mo 120 fps (×4)</option><option value="8">Slow-mo 240 fps (×8)</option></select></div>
     <label class="toggle"><input type="checkbox" id="chkPose" checked> Track the body (stick figure + angles)</label>
     <div class="fld" style="margin:2px 0 6px 32px"><label for="selPoseModel">Body model</label><select id="selPoseModel"><option value="full">Standard</option><option value="heavy">Precise (slower, extra 28 MB once)</option></select></div>
@@ -613,7 +614,8 @@ const st = {
   url: null, file: null, vw: 0, vh: 0, dur: 0, trim: [0, 0], plate: null, mode: 'idle', speed: 1,
   layers: {path: true, body: true, full: false}, an: null, cancel: false, savedId: null, fixFrom: null
 };
-const settings = () => ({poseModel: $('#selPoseModel').value, camfix: $('#chkCam').checked, lift: $('#selLift').value, facing: +($('#facing [aria-pressed=true]') || {}).dataset?.f || 1, clip: +$('#selClip').value, fps: 30, pose: $('#chkPose').checked});
+const viewSx = v => +v === 45 ? Math.SQRT2 : 1; // 45°: sideways distances look 1/√2 as long, so stretch them back
+const settings = () => ({view: +(($('#view [aria-pressed=true]') || {}).dataset?.v || 90), poseModel: $('#selPoseModel').value, camfix: $('#chkCam').checked, lift: $('#selLift').value, facing: +($('#facing [aria-pressed=true]') || {}).dataset?.f || 1, clip: +$('#selClip').value, fps: 30, pose: $('#chkPose').checked});
 
 /* geometry: video rect inside a canvas */
 function fitRect(vw, vh, cw, ch) { const s = Math.min(cw / vw, ch / vh); const w = vw * s, h = vh * s; return {x: (cw - w) / 2, y: (ch - h) / 2, w, h}; }
@@ -650,7 +652,7 @@ function drawScene(ctx, video, an, R, t, opt) {
     const [sx, sy] = P(f[0].x, f[0].y); ctx.setLineDash([6 * s, 6 * s]); ctx.strokeStyle = 'rgba(255,255,255,.45)'; ctx.lineWidth = 1.5 * s;
     ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx, R.y); ctx.stroke(); ctx.setLineDash([]);
     const [bx, by] = P(f[ci].x, f[ci].y), rr = an.rN * R.w;
-    ctx.strokeStyle = '#ff4d8d'; ctx.lineWidth = 3 * s; ctx.beginPath(); ctx.arc(bx, by, rr, 0, 7); ctx.stroke();
+    ctx.strokeStyle = '#ff4d8d'; ctx.lineWidth = 3 * s; ctx.beginPath(); ctx.ellipse(bx, by, rr / (an.sx || 1), rr, 0, 0, 7); ctx.stroke();
     ctx.fillStyle = '#ff4d8d'; ctx.beginPath(); ctx.arc(bx, by, 4 * s, 0, 7); ctx.fill();
   }
   if (opt.body !== false && an.pose && an.pose[ci]) drawStick(ctx, an.pose[ci], R, an.side, s);
@@ -681,8 +683,8 @@ function render(tv) {
   const R = fitRect(st.vw, st.vh, C.width, C.height), t = typeof tv === 'number' ? tv : V.currentTime;
   drawScene(ctx, V, st.an, R, t, {scale: d, path: st.layers.path, body: st.layers.body, full: st.layers.full});
   if ((st.mode === 'tap' || st.mode === 'size' || st.mode === 'fix') && st.plate) {
-    const x = R.x + st.plate.x * R.w, y = R.y + st.plate.y * R.h, r = st.plate.r * R.w;
-    ctx.strokeStyle = '#ff4d8d'; ctx.lineWidth = 3 * d; ctx.setLineDash([8 * d, 5 * d]); ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.stroke(); ctx.setLineDash([]);
+    const x = R.x + st.plate.x * R.w, y = R.y + st.plate.y * R.h, r = st.plate.r * R.w, sx = viewSx(settings().view);
+    ctx.strokeStyle = '#ff4d8d'; ctx.lineWidth = 3 * d; ctx.setLineDash([8 * d, 5 * d]); ctx.beginPath(); ctx.ellipse(x, y, r / sx, r, 0, 0, 7); ctx.stroke(); ctx.setLineDash([]);
     ctx.beginPath(); ctx.moveTo(x - 10 * d, y); ctx.lineTo(x + 10 * d, y); ctx.moveTo(x, y - 10 * d); ctx.lineTo(x, y + 10 * d); ctx.stroke();
   }
   if (dr.tool === 'joints' && W.classList.contains('fs') && st.an) {
@@ -911,8 +913,9 @@ function drawShapes(ctx, R, s) {
     ctx.fillStyle = 'rgba(15,23,42,.85)'; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y - h / 2, w, h, 6 * s) : ctx.rect(x, y - h / 2, w, h); ctx.fill();
     ctx.fillStyle = col; ctx.fillText(txt, x + 7 * s, y);
   };
-  const cm = (a, b) => { if (!st.an) return null; const px = Math.hypot((b[0] - a[0]) * st.an.vw, (b[1] - a[1]) * st.an.vh); return px * st.an.S.m * 100; };
-  const vw = st.vw || 1, vh = st.vh || 1;
+  // 45° mode: sideways distances are stretched back to true length for cm and angles
+  const vw = (st.vw || 1) * (st.an && st.an.sx || 1), vh = st.vh || 1;
+  const cm = (a, b) => { if (!st.an) return null; const px = Math.hypot((b[0] - a[0]) * vw, (b[1] - a[1]) * vh); return px * st.an.S.m * 100; };
   for (const sh of all) {
     ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     const stroke = (path, w) => { ctx.strokeStyle = 'rgba(0,0,0,.55)'; ctx.lineWidth = (w + 3) * s; path(); ctx.stroke(); ctx.strokeStyle = sh.c; ctx.lineWidth = w * s; path(); ctx.stroke(); };
@@ -1131,10 +1134,11 @@ $('#rngR').oninput = e => { if (st.plate) { st.plate.r = +e.target.value; render
 // find the plate edge around the tap and fit a circle to it
 function autoFit(nx, ny) {
   try {
-    const w = Math.min(960, st.vw), h = Math.round(st.vh * w / st.vw), c = document.createElement('canvas'); c.width = w; c.height = h;
-    const x = c.getContext('2d', {willReadFrequently: true}); x.drawImage(V, 0, 0, w, h);
-    const f = BP.fitPlate(x.getImageData(0, 0, w, h).data, w, h, nx * w, ny * h);
-    return f ? {x: f.x / w, y: f.y / h, r: f.r / w} : null;
+    // 45° mode: fit on a sideways-stretched copy, where the oval plate is round again; r = the plate's height radius
+    const sx = viewSx(settings().view), w = Math.min(960, st.vw), h = Math.round(st.vh * w / st.vw), ws = Math.round(w * sx), c = document.createElement('canvas'); c.width = ws; c.height = h;
+    const x = c.getContext('2d', {willReadFrequently: true}); x.drawImage(V, 0, 0, ws, h);
+    const f = BP.fitPlate(x.getImageData(0, 0, ws, h).data, ws, h, nx * ws, ny * h);
+    return f ? {x: f.x / ws, y: f.y / h, r: f.r / w} : null;
   } catch (e) { return null; }
 }
 function stageNorm(e) {
@@ -1215,15 +1219,16 @@ function recoverWatch(start, clip) {
     return rows[0].f.t / clip < t - 0.5 && hi - lo < 0.025 && h > 0.6 * peak;
   };
 }
-async function trackRange(t0, t1, start, withPose, poseApi, out, outPose, stopWhen) {
+async function trackRange(t0, t1, start, withPose, poseApi, out, outPose, stopWhen, sx = 1) {
   // bar tracker canvas sized so the plate is ~48 px across; camera tracker canvas 240 px wide
-  const tw = Math.round(Math.min(st.vw, 960, Math.max(160, 48 / (2 * start.r)))), th = Math.round(st.vh * tw / st.vw);
+  // 45° mode: the tracker sees the picture stretched sideways (tws wide) so the oval plate is round
+  const tw = Math.round(Math.min(st.vw, 960, Math.max(160, 48 / (2 * start.r)))), th = Math.round(st.vh * tw / st.vw), tws = Math.round(tw * sx);
   const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d', {willReadFrequently: true})]; };
-  const [, tx] = mk(tw, th);
+  const [, tx] = mk(tws, th);
   const cwid = Math.min(240, st.vw), [, cx2] = mk(cwid, Math.round(st.vh * cwid / st.vw));
   const pw = Math.min(640, st.vw), ph = Math.round(st.vh * pw / st.vw);
   const pool = [0, 1, 2].map(() => mk(pw, ph)[0]);
-  const tr = new BP.Tracker(tw, th, start.r * tw);
+  const tr = new BP.Tracker(tws, th, start.r * tw);
   const cam = new BP.CamTracker(cwid, cx2.canvas.height, start.x * cwid, start.r * cwid), cam0 = start.cam || [0, 0];
   const usePose = withPose && poseApi;
   const rows = [];
@@ -1231,13 +1236,13 @@ async function trackRange(t0, t1, start, withPose, poseApi, out, outPose, stopWh
   const estN = Math.max(1, Math.round((t1 - t0) * 30));
   const poseOf = res => { const lm = res && res.poseLandmarks; return lm ? KEEP.flatMap(i => [+lm[i].x.toFixed(4), +lm[i].y.toFixed(4), +(lm[i].visibility ?? 1).toFixed(2)]) : null; };
   const handle = (t, fill, forcePose) => {
-    tx.drawImage(V, 0, 0, tw, th); cx2.drawImage(V, 0, 0, cwid, cx2.canvas.height);
-    const img = tx.getImageData(0, 0, tw, th).data, cimg = cx2.getImageData(0, 0, cwid, cx2.canvas.height).data;
+    tx.drawImage(V, 0, 0, tws, th); cx2.drawImage(V, 0, 0, cwid, cx2.canvas.height);
+    const img = tx.getImageData(0, 0, tws, th).data, cimg = cx2.getImageData(0, 0, cwid, cx2.canvas.height).data;
     let r, c;
-    if (!rows.length) { r = tr.init(img, tw, th, start.x * tw, start.y * th); c = cam.init(cimg, cwid, cx2.canvas.height); }
-    else if (fill) { r = tr.trackAt(img, tw, th, fill[0] * tw, fill[1] * th); c = cam.track(cimg, cwid, cx2.canvas.height); }
-    else { r = tr.track(img, tw, th); c = cam.track(cimg, cwid, cx2.canvas.height); }
-    const row = {t, f: {t, x: r.x / tw, y: r.y / th, s: +r.score.toFixed(3), cx: +(cam0[0] + c[0] / cwid).toFixed(5), cy: +(cam0[1] + c[1] / cx2.canvas.height).toFixed(5)}, p: null, posed: false};
+    if (!rows.length) { r = tr.init(img, tws, th, start.x * tws, start.y * th); c = cam.init(cimg, cwid, cx2.canvas.height); }
+    else if (fill) { r = tr.trackAt(img, tws, th, fill[0] * tws, fill[1] * th); c = cam.track(cimg, cwid, cx2.canvas.height); }
+    else { r = tr.track(img, tws, th); c = cam.track(cimg, cwid, cx2.canvas.height); }
+    const row = {t, f: {t, x: r.x / tws, y: r.y / th, s: +r.score.toFixed(3), cx: +(cam0[0] + c[0] / cwid).toFixed(5), cy: +(cam0[1] + c[1] / cx2.canvas.height).toFixed(5)}, p: null, posed: false};
     rows.push(row);
     let skipped = false;
     if (usePose) {
@@ -1326,11 +1331,11 @@ async function runAnalysis() {
     const frames = [], tStart = performance.now();
     runFlag({job: 'bar', at: Date.now()});
     const oly = BP.kind(cfg.lift) === 'oly';
-    await trackRange(st.trim[0], st.trim[1], st.plate, false, null, frames, [], oly ? recoverWatch(st.plate, cfg.clip) : null);
+    await trackRange(st.trim[0], st.trim[1], st.plate, false, null, frames, [], oly ? recoverWatch(st.plate, cfg.clip) : null, viewSx(cfg.view));
     runFlag(null);
     const secs = (performance.now() - tStart) / 1000;
     const dts = frames.slice(1).map((f, i) => f.t - frames[i].t).sort((a, b) => a - b), fps = Math.round(1 / (dts[dts.length >> 1] || 1 / 30)); // after filling, frames are evenly spaced
-    const mk = fr => buildAnalysis({frames: fr, camfix: cfg.camfix, pose: null, lift: cfg.lift, facing: cfg.facing, clip: cfg.clip, fps, rN: st.plate.r, vw: st.vw, vh: st.vh, b: null});
+    const mk = fr => buildAnalysis({frames: fr, view: cfg.view, sx: viewSx(cfg.view), camfix: cfg.camfix, pose: null, lift: cfg.lift, facing: cfg.facing, clip: cfg.clip, fps, rN: st.plate.r, vw: st.vw, vh: st.vh, b: null});
     st.an = mk(frames);
     // the lift is over at "Recover": drop what was tracked after it (keeps 0.25 s)
     let cut = false;
@@ -1443,14 +1448,15 @@ async function startPoseJob(an) {
 function buildAnalysis(d) {
   const an = {...d};
   const camOn = an.camfix !== false;
-  const toPx = an.frames.map(f => ({t: f.t, x: (f.x - (camOn ? f.cx || 0 : 0)) * an.vw, y: (f.y - (camOn ? f.cy || 0 : 0)) * an.vh}));
+  const VX = an.vw * (an.sx || 1); // 45° mode: sideways distances stretched back to true length
+  const toPx = an.frames.map(f => ({t: f.t, x: (f.x - (camOn ? f.cx || 0 : 0)) * VX, y: (f.y - (camOn ? f.cy || 0 : 0)) * an.vh}));
   an.S = BP.series(toPx, an.rN * an.vw, an.facing, an.clip);
   an.ang = null; an.side = an.facing === 1 ? 'r' : 'l';
   let kneeH = null;
   // the stored body data stays raw; the drawn stick figure and angles use the refined version
   an.poseRaw = d.poseRaw || d.pose || null;
   if (an.poseRaw && an.poseRaw.some(p => p)) {
-    try { an.pose = BP.refinePose(an.poseRaw, an.frames, an.frames.map(f => f.t / an.clip), an.vw, an.vh, an.rN * an.vw, an.facing); }
+    try { an.pose = BP.refinePose(an.poseRaw, an.frames, an.frames.map(f => f.t / an.clip), VX, an.vh, an.rN * an.vw, an.facing); }
     catch (e) { an.pose = an.poseRaw; }
   } else an.pose = an.poseRaw;
   an.poseBase = an.pose;
@@ -1458,7 +1464,7 @@ function buildAnalysis(d) {
   if (an.pose && an.pose.some(p => p)) {
     const vis = side => an.pose.reduce((s, p) => s + (p ? ['s', 'h', 'k', 'a'].reduce((q, k) => q + p[J[side + k] * 3 + 2], 0) : 0), 0);
     an.side = vis('l') > vis('r') ? 'l' : 'r';
-    const g = (p, k) => p && p[J[k] * 3 + 2] > 0.2 ? [p[J[k] * 3] * an.vw, p[J[k] * 3 + 1] * an.vh] : null;
+    const g = (p, k) => p && p[J[k] * 3 + 2] > 0.2 ? [p[J[k] * 3] * VX, p[J[k] * 3 + 1] * an.vh] : null;
     const A = (a, b, c) => an.pose.map(p => { const P = g(p, an.side + a), Q = g(p, an.side + b), R = g(p, an.side + c); return P && Q && R ? BP.angle(P, Q, R) : null; });
     // fill short gaps (≤ 6 frames) linearly, then a 5-frame median + mean to calm the jitter
     const fill = arr => { const a = arr.slice(); let i = 0; while (i < a.length) { if (a[i] != null) { i++; continue; } let j = i; while (j < a.length && a[j] == null) j++; if (i > 0 && j < a.length && j - i <= 6) for (let k = i; k < j; k++) a[k] = a[i - 1] + (a[j] - a[i - 1]) * (k - i + 1) / (j - i + 1); i = j; } return a; };
@@ -1509,7 +1515,7 @@ $('#bFix').onclick = async () => {
   try {
     let poseApi = null; if (an.pose) { try { poseApi = await loadPose(); } catch (e) {} }
     const frames = [], pose = [];
-    await trackRange(an.frames[i].t, an.frames[an.frames.length - 1].t, {...st.plate, r: an.rN, cam: [an.frames[i].cx || 0, an.frames[i].cy || 0]}, false, null, frames, pose);
+    await trackRange(an.frames[i].t, an.frames[an.frames.length - 1].t, {...st.plate, r: an.rN, cam: [an.frames[i].cx || 0, an.frames[i].cy || 0]}, false, null, frames, pose, null, an.sx || 1);
     an.frames = an.frames.slice(0, i).concat(frames).slice(0, an.frames.length);
     const hadJob = !!poseJob; stopPoseJob();
     st.an = buildAnalysis({...an, b: null}); st.savedId = null;
@@ -1639,7 +1645,7 @@ $('#bSave').onclick = async () => {
     }
     progress(0.95, 'Writing…');
     const frames = {t: an.frames.map(f => +(f.t - offset).toFixed(4)), x: an.frames.map(f => +f.x.toFixed(5)), y: an.frames.map(f => +f.y.toFixed(5)), s: an.frames.map(f => f.s), cx: an.frames.map(f => f.cx || 0), cy: an.frames.map(f => f.cy || 0)};
-    const data = {v: 1, camfix: an.camfix !== false, lift: an.lift, facing: an.facing, clip: an.clip, fps: an.fps, rN: an.rN, vw: an.vw, vh: an.vh, b: an.b, bv: 3, frames, pose: an.poseRaw ? an.poseRaw.map(p => p || 0) : null, je: an.je || null};
+    const data = {v: 1, camfix: an.camfix !== false, lift: an.lift, facing: an.facing, clip: an.clip, fps: an.fps, rN: an.rN, vw: an.vw, vh: an.vh, b: an.b, bv: 3, view: an.view || 90, sx: an.sx || 1, frames, pose: an.poseRaw ? an.poseRaw.map(p => p || 0) : null, je: an.je || null};
     const key = an.met.slice(0, 3).map(m => ({n: m[0], v: m[1], u: m[2]}));
     const sum = {athleteId, lift: an.lift, kg, date, note, key, clip: an.clip, co: {fb: an.fb || {}, power: !!an.power, sent: an.sent || null}};
     if (JSON.stringify(data).length > 240000) { data.pose = null; toast('Long clip: body data not stored, bar path kept.'); }
@@ -1668,10 +1674,10 @@ async function openSaved(id) {
     const frames = d.frames.t.map((t, i) => ({t, x: d.frames.x[i], y: d.frames.y[i], s: d.frames.s[i], cx: d.frames.cx ? d.frames.cx[i] : 0, cy: d.frames.cy ? d.frames.cy[i] : 0}));
     if (url) { st.file = null; st.url = url; await openVideo(url); }
     else { st.url = null; st.dur = 0; }
-    st.an = buildAnalysis({frames, camfix: d.camfix, pose: d.pose ? d.pose.map(p => p || null) : null, lift: d.lift, facing: d.facing, clip: d.clip, fps: d.fps, rN: d.rN, vw: d.vw, vh: d.vh, b: d.b, bv: d.bv, je: d.je || null});
+    st.an = buildAnalysis({frames, camfix: d.camfix, pose: d.pose ? d.pose.map(p => p || null) : null, lift: d.lift, facing: d.facing, clip: d.clip, fps: d.fps, rN: d.rN, vw: d.vw, vh: d.vh, view: d.view || 90, sx: d.sx || 1, b: d.b, bv: d.bv, je: d.je || null});
     st.trim = [frames[0].t, frames[frames.length - 1].t]; st.plate = {x: frames[0].x, y: frames[0].y, r: d.rN}; st.mode = 'idle'; st.savedId = id;
     st.an.fb = {...((sum.co && sum.co.fb) || {})}; st.an.power = !!(sum.co && sum.co.power); st.an.sent = (sum.co && sum.co.sent) || null;
-    $('#selLift').value = d.lift; setSeg($('#facing'), 'f', d.facing); $('#selClip').value = String(d.clip);
+    $('#selLift').value = d.lift; setSeg($('#facing'), 'f', d.facing); setSeg($('#view'), 'v', d.view || 90); $('#selClip').value = String(d.clip);
     $('#selAth').value = sum.athleteId; $('#inKg').value = sum.kg ?? '';
     setBusy(false); afterAnalysis();
     if (url) { await seek(V, frames[0].t); } else toast('This lift was saved without video — numbers and charts only.');
@@ -2167,9 +2173,10 @@ function switchView(v) {
 }
 $('.tabs').onclick = e => { const b = e.target.closest('button'); if (b) switchView(b.dataset.v); };
 $('#facing').onclick = e => { const b = e.target.closest('button'); if (!b) return; setSeg($('#facing'), 'f', b.dataset.f); };
+$('#view').onclick = e => { const b = e.target.closest('button'); if (!b) return; setSeg($('#view'), 'v', b.dataset.v); if (b.dataset.v === '45' && st.mode === 'tap') tipShow('45° front: tap the middle of the near plate (it looks like an oval)'); render(); };
 
 /* ---------- start ---------- */
-if (prefs.cfg) { const c = prefs.cfg; $('#selLift').value = c.lift || 'snatch'; setSeg($('#facing'), 'f', c.facing || 1); $('#selClip').value = String(c.clip || 1); $('#chkPose').checked = c.pose !== false; $('#chkCam').checked = c.camfix !== false; if (c.poseModel) $('#selPoseModel').value = c.poseModel; }
+if (prefs.cfg) { const c = prefs.cfg; $('#selLift').value = c.lift || 'snatch'; setSeg($('#facing'), 'f', c.facing || 1); $('#selClip').value = String(c.clip || 1); $('#chkPose').checked = c.pose !== false; $('#chkCam').checked = c.camfix !== false; if (c.poseModel) $('#selPoseModel').value = c.poseModel; setSeg($('#view'), 'v', c.view || 90); }
 // the iPad closed the app during an analysis last time: step down to the lighter setting
 (() => {
   let r = null; try { r = JSON.parse(localStorage.getItem('bp-run') || 'null'); } catch (e) {}
