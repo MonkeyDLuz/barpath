@@ -293,7 +293,7 @@ button.danger{color:#fff;background:#7f1d1d;border-color:var(--alert)}
      <div style="display:flex;gap:8px"><select id="selAth"></select><button id="bNewAth" aria-label="New athlete" style="flex:none">+ New</button></div></div>
     <div class="grid2">
      <div class="fld"><label for="selLift">Lift</label><select id="selLift">
-      <option value="snatch">Snatch</option><option value="clean">Clean (& jerk)</option><option value="squat">Squat</option><option value="deadlift">Deadlift</option><option value="bench">Bench press</option></select></div>
+      <option value="snatch">Snatch</option><option value="clean">Clean</option><option value="cj">Clean & jerk</option><option value="squat">Squat</option><option value="deadlift">Deadlift</option><option value="bench">Bench press</option></select></div>
      <div class="fld"><label for="inKg">Weight (kg)</label><input type="number" id="inKg" inputmode="decimal" min="0" step="0.5" placeholder="e.g. 70"></div>
     </div>
     <div class="fld"><label>Athlete faces (in the video)</label><div class="seg" id="facing"><button data-f="-1">← Left</button><button data-f="1" aria-pressed="true">Right →</button></div></div>
@@ -425,8 +425,8 @@ button.danger{color:#fff;background:#7f1d1d;border-color:var(--alert)}
 {
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const LIFTN = {snatch:'Snatch', clean:'Clean', squat:'Squat', deadlift:'Deadlift', bench:'Bench press'};
-const PHC = {'First pull':'#2f80ed','Second pull':'#e0115f','Triple extension':'#06b6d4','Catch':'#12b886','Recover':'#8b7bff','Eccentric':'#2f80ed','Concentric':'#e0115f','Lowering':'#8b7bff'};
+const LIFTN = {snatch:'Snatch', clean:'Clean', cj:'Clean & jerk', squat:'Squat', deadlift:'Deadlift', bench:'Bench press'};
+const PHC = {'Setup':'#64748b','First pull':'#2f80ed','Transition':'#f59e0b','Second pull':'#e0115f','Turnover':'#06b6d4','Pull under':'#06b6d4','Catch':'#12b886','Recovery':'#8b7bff','Pause':'#94a3b8','Dip':'#f97316','Drive':'#ef4444','Split catch':'#14b8a6','Jerk recovery':'#a78bfa','Eccentric':'#2f80ed','Concentric':'#e0115f','Lowering':'#8b7bff'};
 const KEEP = [0,11,12,13,14,15,16,23,24,25,26,27,28,31,32];
 const J = {nose:0, ls:1, rs:2, le:3, re:4, lw:5, rw:6, lh:7, rh:8, lk:9, rk:10, la:11, ra:12, lf:13, rf:14};
 const dpr = () => Math.min(2, window.devicePixelRatio || 1);
@@ -628,7 +628,8 @@ function idxAt(an, t) {
   return (t - f[lo].t) < (f[hi].t - t) ? lo : hi;
 }
 function phaseIdx(an, i) { const b = an.b; for (let p = 0; p < b.length - 1; p++) if (i >= b[p] && i <= b[p + 1]) return p; return -1; }
-function phaseNames(an) { return BP.NAMES[BP.kind(an.lift)]; }
+function phaseNames(an) { return BP.phaseNames(an.lift); }
+const COACHL = ['snatch', 'clean', 'cj']; // lifts the Coaching tab checks (clean & jerk: the clean part)
 
 /* draw one analysed lift over its video frame */
 function drawScene(ctx, video, an, R, t, opt) {
@@ -1201,7 +1202,19 @@ $('#cancel').onclick = () => { st.cancel = true; };
 // copy and works in parallel; if it falls behind, playback slows down until it keeps up.
 // Frames that slip past are filled in afterwards by seeking to them.
 // snatch / clean: watches the bar while tracking and says when the athlete has stood up and is holding it still
-function recoverWatch(start, clip) {
+function recoverWatch(start, clip, jerk) {
+  if (jerk) {
+    // clean & jerk: first the clean recovery, then the bar overhead and held still
+    const clean = recoverWatch(start, clip), m = 0.45 / (2 * start.r * st.vw); let rack = null;
+    return rows => {
+      const f0 = rows[0].f, H = r => ((f0.y - (f0.cy || 0)) - (r.f.y - (r.f.cy || 0))) * st.vh * m, n = rows.length, h = H(rows[n - 1]), t = rows[n - 1].f.t / clip;
+      if (rack == null) { if (clean(rows)) rack = h; return false; }
+      if (h < rack + 0.25) return false;
+      let lo = Infinity, hi = -Infinity;
+      for (let i = n - 1; i >= 0 && rows[i].f.t / clip >= t - 0.5; i--) { const v = H(rows[i]); lo = Math.min(lo, v); hi = Math.max(hi, v); }
+      return rows[0].f.t / clip < t - 0.5 && hi - lo < 0.025;
+    };
+  }
   const m = 0.45 / (2 * start.r * st.vw); // metres per video px
   let peak = -1, tPeak = 0, low = Infinity, tLow = 0;
   return rows => {
@@ -1331,7 +1344,7 @@ async function runAnalysis() {
     const frames = [], tStart = performance.now();
     runFlag({job: 'bar', at: Date.now()});
     const oly = BP.kind(cfg.lift) === 'oly';
-    await trackRange(st.trim[0], st.trim[1], st.plate, false, null, frames, [], oly ? recoverWatch(st.plate, cfg.clip) : null, viewSx(cfg.view));
+    await trackRange(st.trim[0], st.trim[1], st.plate, false, null, frames, [], oly ? recoverWatch(st.plate, cfg.clip, cfg.lift === 'cj') : null, viewSx(cfg.view));
     runFlag(null);
     const secs = (performance.now() - tStart) / 1000;
     const dts = frames.slice(1).map((f, i) => f.t - frames[i].t).sort((a, b) => a - b), fps = Math.round(1 / (dts[dts.length >> 1] || 1 / 30)); // after filling, frames are evenly spaced
@@ -1474,15 +1487,20 @@ function buildAnalysis(d) {
     const p0 = an.pose.find(p => p), kn = g(p0, an.side + 'k');
     if (kn) kneeH = -(kn[1] - toPx[0].y) * an.S.m;
   }
-  // lifts saved before "Triple extension" existed: keep the coach's phase edits and slot the new marker in
-  // older saved snatch/clean phase markers: keep the coach's edits and convert them to the current phases
-  if (an.b && BP.kind(an.lift) === 'oly' && an.bv !== 3) {
-    const o = an.b, auto = BP.autoPhases(an.S, an.lift, kneeH);
-    if (o.length === 7) an.b = [o[0], o[1], o[2], o[3], o[5], o[6]];                                     // had "Third pull"
-    else if (o.length === 6) an.b = [o[0], o[1], o[2], Math.max(o[2], Math.min(auto[3], o[3])), o[4], o[5]]; // before "Triple extension"
+  // snatch/clean lifts saved with the older phase set get their phases found again
+  if (an.b && BP.kind(an.lift) === 'oly' && an.bv !== 4) an.b = null;
+  an.bv = 4;
+  if (!an.b || an.b.length !== phaseNames(an).length + 1) {
+    an.b = BP.autoPhases(an.S, an.lift, kneeH);
+    // with the body tracked: Transition ends at the power position, where the knees have re-bent the most under the bar
+    // (double knee bend) between the knee pass and full extension
+    if (BP.kind(an.lift) === 'oly' && an.ang && an.ang.knee) {
+      const b = an.b, K = an.ang.knee; let mi = -1;
+      for (let i = b[2] + 1; i < b[4]; i++) if (K[i] != null && (mi < 0 || K[i] < K[mi])) mi = i;
+      const k0 = K[b[2]] != null ? K[b[2]] : Math.max(...K.slice(b[2], b[4] + 1).filter(v => v != null));
+      if (mi > 0 && K[mi] < k0 - 3) b[3] = mi;
+    }
   }
-  an.bv = 3;
-  if (!an.b || an.b.length !== BP.NAMES[BP.kind(an.lift)].length + 1) an.b = BP.autoPhases(an.S, an.lift, kneeH);
   an.met = BP.metrics(an.S, an.lift, an.b, an.ang);
   return an;
 }
@@ -1645,7 +1663,7 @@ $('#bSave').onclick = async () => {
     }
     progress(0.95, 'Writing…');
     const frames = {t: an.frames.map(f => +(f.t - offset).toFixed(4)), x: an.frames.map(f => +f.x.toFixed(5)), y: an.frames.map(f => +f.y.toFixed(5)), s: an.frames.map(f => f.s), cx: an.frames.map(f => f.cx || 0), cy: an.frames.map(f => f.cy || 0)};
-    const data = {v: 1, camfix: an.camfix !== false, lift: an.lift, facing: an.facing, clip: an.clip, fps: an.fps, rN: an.rN, vw: an.vw, vh: an.vh, b: an.b, bv: 3, view: an.view || 90, sx: an.sx || 1, frames, pose: an.poseRaw ? an.poseRaw.map(p => p || 0) : null, je: an.je || null};
+    const data = {v: 1, camfix: an.camfix !== false, lift: an.lift, facing: an.facing, clip: an.clip, fps: an.fps, rN: an.rN, vw: an.vw, vh: an.vh, b: an.b, bv: 4, view: an.view || 90, sx: an.sx || 1, frames, pose: an.poseRaw ? an.poseRaw.map(p => p || 0) : null, je: an.je || null};
     const key = an.met.slice(0, 3).map(m => ({n: m[0], v: m[1], u: m[2]}));
     const sum = {athleteId, lift: an.lift, kg, date, note, key, clip: an.clip, co: {fb: an.fb || {}, power: !!an.power, sent: an.sent || null}};
     if (JSON.stringify(data).length > 240000) { data.pose = null; toast('Long clip: body data not stored, bar path kept.'); }
@@ -1773,7 +1791,7 @@ async function loadCmp(k) {
     an = buildAnalysis({frames, camfix: d.camfix, pose: d.pose ? d.pose.map(p => p || null) : null, lift: d.lift, facing: d.facing, clip: d.clip, fps: d.fps, rN: d.rN, vw: d.vw, vh: d.vh, b: d.b});
     url = await Store.videoUrl(sum);
   }
-  cmp[k] = {an, url, t0: an.frames[an.b[0]].t};
+  cmp[k] = {an, url, t0: an.frames[an.b[BP.kind(an.lift) === 'oly' ? 1 : 0]].t}; // line up at lift-off
   if (url) { await new Promise(res => { v.onloadedmetadata = async () => { try { await v.play(); v.pause(); } catch (e) {} res(); }; v.onerror = () => res(); v.src = url; v.load(); }); }
 }
 async function refreshCompare() {
@@ -1868,7 +1886,7 @@ function saveCoachOver() { try { localStorage.setItem('bp-coach', JSON.stringify
 let coachRes = null, coachKey = null, thumbJob = 0;
 function coachEval() {
   const an = st.an;
-  if (!an || !an.pose || !an.pose.some(p => p) || !['snatch', 'clean'].includes(an.lift)) return null;
+  if (!an || !an.pose || !an.pose.some(p => p) || !COACHL.includes(an.lift)) return null;
   try { return BPC.diagnose(an, BPC.evaluate(an, overFor(curAthleteId()), {power: !!an.power})); } catch (e) { console.error(e); return null; }
 }
 function curAthleteId() { const sum = st.savedId && Store.lifts.find(l => l.id === st.savedId); return sum ? sum.athleteId : ($('#selAth').value || null); }
@@ -1884,7 +1902,7 @@ function limTxt(r) { return `${r.dir === 'gt' ? 'above' : 'below'} ${r.minor}${r
 function coachLink() {
   const b = $('#bCoachLink'); if (!b) return;
   const res = coachEval();
-  if (!st.an || !['snatch', 'clean'].includes(st.an.lift)) { b.hidden = true; return; }
+  if (!st.an || !COACHL.includes(st.an.lift)) { b.hidden = true; return; }
   b.hidden = false;
   if (!res) { b.textContent = poseJob ? 'Coaching: waiting for body tracking…' : 'Coaching needs body tracking'; return; }
   const maj = res.faults.filter(f => f.severity === 'major').length, n = res.faults.length;
@@ -1900,7 +1918,7 @@ function renderCoach() {
   $('#coSub').textContent = name;
   let msg = null;
   if (!an) msg = 'Analyze a lift (or open a saved one) to get coaching.';
-  else if (!['snatch', 'clean'].includes(an.lift)) msg = 'Fault checks cover the snatch and the clean for now.';
+  else if (!COACHL.includes(an.lift)) msg = 'Fault checks cover the snatch and the clean (also the clean in a clean & jerk) for now.';
   else if (poseJob) msg = 'Body tracking is still running — coaching appears when it finishes.';
   else if (!an.pose || !an.pose.some(p => p)) msg = 'Coaching needs body tracking. Turn on “Track the body” in step 1 and analyze again, with the whole athlete in frame.';
   body.hidden = !!msg; $('#coCopy').disabled = !!msg;
@@ -2034,7 +2052,7 @@ async function liftValues(sum) {
   let out = null;
   try {
     const d = await Store.loadLift(sum.id);
-    if (d && d.pose && ['snatch', 'clean'].includes(d.lift)) {
+    if (d && d.pose && COACHL.includes(d.lift)) {
       const frames = d.frames.t.map((t, i) => ({t, x: d.frames.x[i], y: d.frames.y[i], s: d.frames.s[i], cx: d.frames.cx ? d.frames.cx[i] : 0, cy: d.frames.cy ? d.frames.cy[i] : 0}));
       const an = buildAnalysis({frames, camfix: d.camfix, pose: d.pose.map(p => p || null), lift: d.lift, facing: d.facing, clip: d.clip, fps: d.fps, rN: d.rN, vw: d.vw, vh: d.vh, b: d.b});
       const r = BPC.evaluate(an, {}, {power: !!(sum.co && sum.co.power)});
@@ -2056,7 +2074,7 @@ function bestLimit(rule, pos, neg, current) {
   return {limit: best * sgn, errNow: errs(cur), errNew: be};
 }
 async function learnSuggestions(aid) {
-  const lifts = Store.lifts.filter(l => ['snatch', 'clean'].includes(l.lift) && l.co && l.co.fb && Object.keys(l.co.fb).length);
+  const lifts = Store.lifts.filter(l => COACHL.includes(l.lift) && l.co && l.co.fb && Object.keys(l.co.fb).length);
   const out = [];
   for (const scope of [aid || null, null]) {
     const pool = scope ? lifts.filter(l => l.athleteId === scope) : lifts;
@@ -2116,10 +2134,10 @@ $('#coLearn').onclick = e => {
 
 /* ---------- athlete patterns ---------- */
 async function athletePatterns(aid) {
-  const lifts = Store.lifts.filter(l => l.athleteId === aid && ['snatch', 'clean'].includes(l.lift)).sort((a, b) => (a.created || 0) - (b.created || 0));
+  const lifts = Store.lifts.filter(l => l.athleteId === aid && COACHL.includes(l.lift)).sort((a, b) => (a.created || 0) - (b.created || 0));
   const over = overFor(aid), res = [];
   for (const lift of ['snatch', 'clean']) {
-    const ls = lifts.filter(l => l.lift === lift); if (!ls.length) continue;
+    const ls = lifts.filter(l => (l.lift === 'cj' ? 'clean' : l.lift) === lift); if (!ls.length) continue;
     const rows = [];
     for (const l of ls) { const v = await liftValues(l); if (v) rows.push({l, v}); }
     if (!rows.length) continue;

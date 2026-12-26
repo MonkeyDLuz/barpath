@@ -37,17 +37,18 @@ const BPC = (() => {
     return out;
   }
 
-  // Key frames of a snatch/clean. b = phase boundaries [lift-off, knee, 2nd pull end, triple extension end, catch end, finish]
+  // Key frames of a snatch/clean. b = phase boundaries
+  // [start, lift-off, knee, power position, peak speed, top of pull, bottom of catch, standing, (jerk ...)]
   function positions(an, M) {
     const S = an.S, b = an.b, cB = BP.catchIdx(an), last = an.frames.length - 1, Y = S.Y, vy = S.vy;
-    const lo = b[0];
-    const top = imax(Y, b[2], Math.max(b[2], cB));
+    const lo = b[1];
+    const top = imax(Y, b[4], Math.max(b[4], cB));
     let kneeIdx = null; for (let i = lo; i <= top; i++) if (M.barAboveKnee[i] != null && M.barAboveKnee[i] >= 0) { kneeIdx = i; break; }
-    if (kneeIdx == null) kneeIdx = b[1];
+    if (kneeIdx == null) kneeIdx = b[2];
     // power position: bar reaches the upper thigh (just below the hip crease)
     let powIdx = null; for (let i = kneeIdx; i <= top; i++) if (M.barAboveHip[i] != null && M.barAboveHip[i] >= -12) { powIdx = i; break; }
-    if (powIdx == null) powIdx = Math.round((kneeIdx + b[2]) / 2);
-    const extIdx = imax(M.hip, powIdx, Math.max(powIdx, Math.min(top, b[2] + 3)));
+    if (powIdx == null) powIdx = b[3];
+    const extIdx = imax(M.hip, powIdx, Math.max(powIdx, Math.min(top, b[4] + 3)));
     // when the bar stops falling (end of the drop)
     const vmin = imin(vy, top, Math.max(top, cB));
     let settle = vmin; while (settle < cB && vy[settle] < -0.25) settle++;
@@ -64,8 +65,8 @@ const BPC = (() => {
       list: [
         {k: 'start', name: 'Start', i: lo}, {k: 'knee', name: 'Knee pass', i: kneeIdx}, {k: 'power', name: 'Power position', i: powIdx},
         {k: 'ext', name: 'Full extension', i: extIdx}, {k: 'recv', name: 'Receive', i: recv}, {k: 'bottom', name: 'Bottom of catch', i: cB},
-        {k: 'finish', name: 'Recover', i: b[5]}],
-      lo, kneeIdx, powIdx, extIdx, top, recv, bottom: cB, finish: b[5], last
+        {k: 'finish', name: 'Recovery', i: b[7]}],
+      lo, kneeIdx, powIdx, extIdx, top, recv, bottom: cB, finish: b[7], last
     };
   }
 
@@ -157,6 +158,7 @@ const BPC = (() => {
 
   // returns {faults:[], passed:[], skipped:[], pos, M}
   function evaluate(an, over, opts = {}) {
+    if (an.lift === 'cj') an = {...an, lift: 'clean'}; // clean & jerk: the clean part is checked like a clean
     if (!['snatch', 'clean'].includes(an.lift)) return {unsupported: true};
     const M = measure(an), pos = positions(an, M), S = an.S, m = S.m * 100, lift = an.lift;
     const firstOf = (arr, s, e) => { for (let i = s; i <= e; i++) if (arr[i] != null) return [arr[i], i]; return [null, s]; };
