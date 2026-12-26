@@ -335,6 +335,8 @@ button.danger{color:#fff;background:#7f1d1d;border-color:var(--alert)}
      <button id="bSave" class="pri">Save lift</button>
      <button id="bExp">Export video</button>
      <button id="bSnap">Snapshot</button>
+     <button id="bModel">Use as model</button>
+     <button id="bModels" class="ghost">Model lifts</button>
     </div>
     <p class="note" id="expNote" hidden></p>
    </div>
@@ -725,7 +727,9 @@ function drawCastPanels(ctx, an, A, ci, s, bottomPad = 0, leftPad = 0) {
   ctx.save(); ctx.textBaseline = 'alphabetic';
   // title + slanted weight badge
   const title = LIFTN[an.lift] || '', kg = parseFloat($('#inKg').value);
-  let y = A.y + 9 * U;
+  const cmp = modelCompare(an, ph), mpw = 48 * U, mpx = A.x + 3 * U + leftPad + 26 * U, mph = 28 * U;
+  const narrow = cmp && mpx + mpw + 2 * U > right - 42 * U; // title would collide with the model panel: put it below
+  let y = A.y + 9 * U + (narrow ? mph + 2 * U : 0);
   ctx.font = `italic 900 ${Math.round(7 * U)}px ${CAST.font}`; ctx.textAlign = 'right';
   ctx.shadowColor = 'rgba(0,0,0,.6)'; ctx.shadowBlur = 1.2 * U; ctx.fillStyle = CAST.ink; ctx.fillText(title, right, y); ctx.shadowBlur = 0;
   if (kg > 0) {
@@ -761,6 +765,7 @@ function drawCastPanels(ctx, an, A, ci, s, bottomPad = 0, leftPad = 0) {
   lines.forEach(([k, v], j) => { const yy = cy + 6.5 * U + lh * (j + 0.75);
     ctx.font = `500 ${Math.round(cf)}px "Red Hat Text", system-ui, sans-serif`; ctx.fillStyle = 'rgba(248,250,252,.7)'; ctx.fillText(k, cx + 2.2 * U, yy);
     ctx.font = `700 ${Math.round(cf)}px "Red Hat Text", system-ui, sans-serif`; ctx.fillStyle = CAST.ink; ctx.textAlign = 'right'; ctx.fillText(v, cx + cw - 2.2 * U, yy); ctx.textAlign = 'left'; });
+  if (cmp) drawModelPanel(ctx, an, cmp, mpx, A.y + 3 * U, mpw, mph, U, n);
   // mini bar path chart (metres), top left
   const mw = 24 * U, mh = 28 * U, mx = A.x + 3 * U + leftPad, my = A.y + 3 * U;
   ctx.fillStyle = CAST.panel; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(mx, my, mw, mh, 1.6 * U) : ctx.rect(mx, my, mw, mh); ctx.fill();
@@ -777,6 +782,100 @@ function drawCastPanels(ctx, an, A, ci, s, bottomPad = 0, leftPad = 0) {
   const cq = Q(ci); ctx.fillStyle = CAST.cyan; ctx.beginPath(); ctx.arc(cq[0], cq[1], 0.9 * U, 0, 7); ctx.fill();
   ctx.restore();
 }
+
+/* ---------- optimal model: positions at the start of each phase, averaged over the coach's reference lifts ---------- */
+// stored in coachOver._models = {snatch: [ref], clean: [ref], cj: [ref]}; ref = {id, name, date, keys: {phaseIndex: {pts, ang}}}
+// pts: f a k h s e w relative to the ankle, in leg lengths (shin + thigh), athlete facing right, y up
+const MCH = ['f', 'a', 'k', 'h', 's', 'e', 'w'], MANG = {S: ['h', 's', 'e'], H: ['s', 'h', 'k'], K: ['h', 'k', 'a'], A: ['k', 'a', 'f'], E: ['s', 'e', 'w']};
+function keyPose(an, i) {
+  if (!an.pose) return null;
+  const sx = an.sx || 1, n = an.side;
+  for (const d of [0, 1, -1, 2, -2]) {
+    const p = an.pose[i + d]; if (!p) continue;
+    const g = k => { const j = J[n + k] * 3; return p[j + 2] > 0.25 ? [p[j] * an.vw * sx, p[j + 1] * an.vh] : null; };
+    const q = {}; MCH.forEach(k => q[k] = g(k));
+    if (!q.a || !q.k || !q.h || !q.s) continue;
+    const L = Math.hypot(q.k[0] - q.a[0], q.k[1] - q.a[1]) + Math.hypot(q.h[0] - q.k[0], q.h[1] - q.k[1]);
+    const pts = {}; MCH.forEach(k => pts[k] = q[k] ? [an.facing * (q[k][0] - q.a[0]) / L, -(q[k][1] - q.a[1]) / L] : null);
+    const ang = {}; for (const [lab, [a, b, c]] of Object.entries(MANG)) ang[lab] = q[a] && q[b] && q[c] ? Math.round(BP.angle(q[a], q[b], q[c])) : null;
+    return {pts, ang};
+  }
+  return null;
+}
+const modelKey = lift => lift === 'cj' ? 'cj' : lift;
+function modelRefs(lift) {
+  const M = coachOver._models || {};
+  if (lift === 'cj') return [...(M.cj || []), ...(M.clean || [])];  // the clean part of a C&J can learn from cleans too
+  if (lift === 'clean') return [...(M.clean || []), ...(M.cj || [])];
+  return M[lift] || [];
+}
+// model position for phase p: average of the references that have it
+function modelAt(lift, p) {
+  const keys = modelRefs(lift).map(r => r.keys[p]).filter(Boolean); if (!keys.length) return null;
+  const pts = {}, ang = {};
+  MCH.forEach(k => { const v = keys.map(q => q.pts[k]).filter(Boolean); pts[k] = v.length ? [v.reduce((s, q) => s + q[0], 0) / v.length, v.reduce((s, q) => s + q[1], 0) / v.length] : null; });
+  Object.keys(MANG).forEach(k => { const v = keys.map(q => q.ang[k]).filter(x => x != null); ang[k] = v.length ? Math.round(v.reduce((s, x) => s + x, 0) / v.length) : null; });
+  return {pts, ang, n: keys.length};
+}
+function modelCompare(an, ph) {
+  if (!an.pose || BP.kind(an.lift) !== 'oly') return null;
+  const p = Math.max(1, ph), mod = modelAt(an.lift, p); if (!mod) return null;
+  const act = keyPose(an, an.b[p]); if (!act) return null;
+  const diffs = Object.keys(MANG).map(k => act.ang[k] != null && mod.ang[k] != null ? act.ang[k] - mod.ang[k] : null).filter(x => x != null);
+  const score = diffs.length ? Math.max(0, Math.round(100 - diffs.reduce((s, d) => s + Math.abs(d), 0) / diffs.length * 2)) : null;
+  return {p, mod, act, score};
+}
+function drawModelPanel(ctx, an, cmp, x, y, w, h, U, names) {
+  ctx.save();
+  ctx.fillStyle = CAST.panel; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, h, 1.6 * U) : ctx.rect(x, y, w, h); ctx.fill();
+  ctx.strokeStyle = 'rgba(248,250,252,.15)'; ctx.beginPath(); ctx.moveTo(x + w / 2, y + 1.5 * U); ctx.lineTo(x + w / 2, y + h - 1.5 * U); ctx.stroke();
+  const fig = (q, ox, col, labels, diffs) => {
+    const L = h * 0.42, base = [ox, y + h - 3 * U], P = k => q.pts[k] && [base[0] + q.pts[k][0] * L * an.facing, base[1] - q.pts[k][1] * L];
+    ctx.strokeStyle = col; ctx.lineWidth = Math.max(1.5, 0.45 * U); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.beginPath(); let on = false; MCH.forEach(k => { const v = P(k); if (!v) { on = false; return; } on ? ctx.lineTo(...v) : ctx.moveTo(...v); on = true; }); ctx.stroke();
+    ctx.fillStyle = col; MCH.forEach(k => { const v = P(k); if (v) { ctx.beginPath(); ctx.arc(v[0], v[1], 0.55 * U, 0, 7); ctx.fill(); } });
+    const at = {S: 's', H: 'h', K: 'k', A: 'a', E: 'e'};
+    ctx.font = `700 ${Math.round(1.75 * U)}px "Red Hat Text", system-ui, sans-serif`; ctx.textBaseline = 'middle';
+    Object.keys(at).forEach(lab => { const v = P(at[lab]); if (!v || q.ang[lab] == null) return;
+      const d = diffs ? diffs[lab] : null, side = (lab === 'H' || lab === 'A') ? -1 : 1, tx = v[0] + side * an.facing * 1.4 * U;
+      ctx.textAlign = side * an.facing > 0 ? 'left' : 'right';
+      ctx.fillStyle = d == null ? CAST.ink : Math.abs(d) <= 8 ? '#22C55E' : Math.abs(d) <= 15 ? '#F59E0B' : '#EF4444';
+      ctx.fillText(`${lab} ${q.ang[lab]}°` + (d != null && Math.abs(d) > 8 ? ` (${d > 0 ? '+' : ''}${d})` : ''), tx, v[1]); });
+  };
+  ctx.font = `800 ${Math.round(2.1 * U)}px ${CAST.font}`; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = CAST.cyan; ctx.fillText('● OPTIMAL', x + 1.6 * U, y + 3.2 * U);
+  ctx.fillStyle = '#EF4444'; ctx.fillText('● ACTUAL', x + w / 2 + 1.6 * U, y + 3.2 * U);
+  ctx.font = `600 ${Math.round(1.6 * U)}px "Red Hat Text", system-ui, sans-serif`; ctx.fillStyle = 'rgba(248,250,252,.65)'; ctx.textAlign = 'left';
+  ctx.fillText(`${names[cmp.p]} start · ${cmp.mod.n} lift${cmp.mod.n > 1 ? "s" : ""}`, x + 1.6 * U, y + 5.4 * U);
+  if (cmp.score != null) { ctx.font = `800 ${Math.round(1.9 * U)}px ${CAST.font}`; ctx.fillStyle = cmp.score >= 80 ? '#22C55E' : cmp.score >= 60 ? '#F59E0B' : '#EF4444'; ctx.fillText('MATCH ' + cmp.score, x + w / 2 + 1.6 * U, y + 5.6 * U); }
+  const diffs = {}; Object.keys(MANG).forEach(k => diffs[k] = cmp.act.ang[k] != null && cmp.mod.ang[k] != null ? cmp.act.ang[k] - cmp.mod.ang[k] : null);
+  fig(cmp.mod, x + w * 0.25, CAST.cyan, true, null);
+  fig(cmp.act, x + w * 0.75, CAST.ink, true, diffs);
+  ctx.restore();
+}
+async function useAsModel() {
+  const an = st.an;
+  if (!an || BP.kind(an.lift) !== 'oly') { toast('Models are for the snatch, clean and clean & jerk.'); return; }
+  if (!an.pose || !an.pose.some(p => p)) { toast('Track the body first: the model is built from the joint positions.'); return; }
+  const keys = {}; for (let p = 1; p < an.b.length; p++) { const k = keyPose(an, an.b[p]); if (k) keys[p] = k; }
+  if (Object.keys(keys).length < 3) { toast('Too few body points found on this lift to use it as a model.'); return; }
+  const def = [athleteName($('#selAth').value), LIFTN[an.lift], $('#inKg').value ? $('#inKg').value + ' kg' : ''].filter(Boolean).join(' ') || LIFTN[an.lift];
+  const ok = await modal('Use as model', `<p>The positions at the start of each phase are added to the <b>${esc(LIFTN[an.lift])}</b> model (averaged with the other model lifts). Check the phases and fix any wrong joints first.</p><div class="fld"><label for="mName">Name</label><input id="mName" value="${esc(def)}"></div>`, 'Add to model');
+  if (!ok) return;
+  const M = coachOver._models || (coachOver._models = {}), k = modelKey(an.lift);
+  (M[k] || (M[k] = [])).push({id: Date.now().toString(36), name: ($('#mName').value || def).slice(0, 80), date: todayStr(), keys});
+  saveCoachOver(); render(); toast(`Added. The ${LIFTN[an.lift]} model now has ${M[k].length} lift${M[k].length > 1 ? 's' : ''}.`, 3500, 'ok');
+}
+async function manageModels() {
+  const M = coachOver._models || {}, all = ['snatch', 'clean', 'cj'].flatMap(l => (M[l] || []).map(r => ({l, r})));
+  if (!all.length) { await modal('Model lifts', '<p>No model lifts yet. Analyse a good lift (side-on, whole body and plate visible), fix any wrong joints, then tap <b>Use as model</b>.</p>', 'OK', null); return; }
+  const ok = await modal('Model lifts', `<p>Untick a lift to remove it from the model.</p>${all.map(({l, r}) => `<label class="toggle"><input type="checkbox" class="mkeep" data-l="${l}" data-id="${esc(r.id)}" checked> ${esc(LIFTN[l])}: ${esc(r.name)} <small style="color:var(--muted)">${esc(r.date)}</small></label>`).join('')}`, 'Save');
+  if (!ok) return;
+  document.querySelectorAll('.mkeep').forEach(c => { if (!c.checked) M[c.dataset.l] = (M[c.dataset.l] || []).filter(r => r.id !== c.dataset.id); });
+  saveCoachOver(); render();
+}
+$('#bModel').onclick = useAsModel;
+$('#bModels').onclick = manageModels;
 
 /* ---------- stage rendering ---------- */
 function sizeCanvas(cv) { const r = cv.getBoundingClientRect(), d = dpr(); const w = Math.round(r.width * d), h = Math.round(r.height * d); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } return d; }
@@ -1850,7 +1949,12 @@ async function restoreBackup(file) {
     if (!await modal('Restore backup?', `<p>${esc(b.athletes.length)} athletes and ${esc(b.lifts.length)} lifts from ${esc(b.saved)} will be added. Lifts already on this iPad are kept.</p>`, 'Restore')) return;
     for (const a of b.athletes) { const {id, ...d} = a; await Store.tx('athletes', 'readwrite', st2 => st2.put(d, id)); }
     for (const l of b.lifts) { const {id, data, ...sum} = l; if (data) await Store.tx('liftdata', 'readwrite', st2 => st2.put(data, id)); if (!Store.lifts.some(x => x.id === id)) sum.videoId = sum.videoId && (await Store.tx('videos', 'readonly', st2 => st2.get(sum.videoId))) ? sum.videoId : null; await Store.tx('lifts', 'readwrite', st2 => st2.put(sum, id)); }
-    if (b.coach && typeof b.coach === 'object') { for (const k in b.coach) if (!(k in coachOver)) coachOver[k] = b.coach[k]; saveCoachOver(); }
+    if (b.coach && typeof b.coach === 'object') {
+      for (const k in b.coach) if (!(k in coachOver)) coachOver[k] = b.coach[k];
+      // model lifts: add the ones this device doesn't have yet
+      if (b.coach._models && coachOver._models && coachOver._models !== b.coach._models) for (const l in b.coach._models) { const have = new Set((coachOver._models[l] || []).map(r => r.id)); coachOver._models[l] = [...(coachOver._models[l] || []), ...b.coach._models[l].filter(r => !have.has(r.id))]; }
+      saveCoachOver();
+    }
     Store.athletes = await Store.all('athletes'); Store.lifts = await Store.all('lifts'); Store.changed();
     toast('Backup restored.', 3200, 'ok');
   } catch (e) { toast('Could not restore: ' + e.message); }
@@ -2317,7 +2421,7 @@ if (prefs.cfg) { const c = prefs.cfg; $('#selLift').value = c.lift || 'snatch'; 
 })();
 renderAthSelect(); updateSteps(); buildTimelines(); render(); renderExportAvail();
 Store.init().catch(() => setPill('bad', 'Saving unavailable here'));
-window.__bp = {st, loadFile, runAnalysis, Store, settings};
+window.__bp = {st, loadFile, runAnalysis, Store, settings, coachOver, modelCompare};
 }
 </script>
 <script>
